@@ -17,6 +17,7 @@ Read docs/architecture.md before starting any task.
 - All thresholds (radius, dwell hours, escalation times) live in app/config.py.
 - Type hints and short docstrings. Keep functions small.
 - Secrets only in .env (never hard-code Twilio keys).
+- Always start the server from backend/ (the default SQLite path is relative, so another folder creates a different database).
 
 ## Workflow
 - Before coding, state a short plan and wait for my OK.
