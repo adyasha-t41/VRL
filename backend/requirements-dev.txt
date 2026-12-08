@@ -1,1 +1,3 @@
 ruff
+httpx2
+pytest

@@ -11,8 +11,15 @@ class Settings(BaseSettings):
     twilio_auth_token: str = ""
     twilio_whatsapp_from: str = ""
 
+    # Escalation contacts (single people, so they live here and not in a table)
+    fleet_manager_phone: str = ""
+    director_phone: str = ""
+
     # Storage
     database_url: str = "sqlite:///./vrl.db"
+
+    # CORS (Vite dev server; localhost and 127.0.0.1 are different origins)
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     # Geofence
     geofence_radius_m: int = 500
