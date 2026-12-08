@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health
+from app.api import alerts, health, hubs, kpis, trucks
 from app.config import settings
 from app.database import create_db_and_tables
 
@@ -26,3 +26,7 @@ app.add_middleware(
 )
 
 app.include_router(health.router)
+app.include_router(hubs.router)
+app.include_router(trucks.router)
+app.include_router(alerts.router)
+app.include_router(kpis.router)

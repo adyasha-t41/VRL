@@ -54,3 +54,11 @@ class ConsignmentStatus(StrEnum):
     IN_TRANSIT = "in_transit"
     AT_HUB = "at_hub"
     DELIVERED = "delivered"
+
+
+class OwnerRole(StrEnum):
+    """Who an alert currently sits with, from its escalation level."""
+
+    HUB_MANAGER = "hub_manager"
+    FLEET_MANAGER = "fleet_manager"
+    DIRECTOR = "director"

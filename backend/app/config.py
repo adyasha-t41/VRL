@@ -28,9 +28,15 @@ class Settings(BaseSettings):
 
     # Idle and alert rules
     hub_idle_hours: float = 3
+    departure_delayed_min: int = 60
     stopped_on_route_min: int = 60
     ready_not_dispatched_min: int = 60
     gps_offline_min: int = 30
+
+    # Dashboard calculations
+    avg_speed_kmph: int = 50
+    on_time_grace_min: int = 15
+    on_time_window_hours: int = 24
 
     # Escalation (hours since alert was raised)
     escalate_fleet_hours: float = 2

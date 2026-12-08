@@ -18,3 +18,4 @@ class Event(SQLModel, table=True):
     hub_id: int = Field(foreign_key="hubs.id")
     type: EventType
     occurred_at: datetime = Field(sa_type=UtcDateTime)
+    planned_departure: datetime | None = Field(default=None, sa_type=UtcDateTime)

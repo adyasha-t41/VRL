@@ -17,5 +17,6 @@ class Consignment(SQLModel, table=True):
     origin_hub_id: int = Field(foreign_key="hubs.id")
     destination_hub_id: int = Field(foreign_key="hubs.id")
     customer_phone: str | None = None
+    weight_kg: int | None = None
     status: ConsignmentStatus = ConsignmentStatus.BOOKED
     created_at: datetime = Field(default_factory=clock.now, sa_type=UtcDateTime)

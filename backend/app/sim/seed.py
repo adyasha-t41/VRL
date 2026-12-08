@@ -9,6 +9,7 @@ from app.config import settings
 from app.database import create_db_and_tables, engine
 from app.models import Alert, Consignment, Driver, Event, Hub, Ping, Truck
 from app.models.enums import ConsignmentStatus, EventType, TruckStatus
+from app.services import rules
 from app.sim import seed_data as data
 
 
@@ -180,6 +181,17 @@ def _arrival_events(trucks: list[Truck]) -> list[Event]:
     ]
 
 
+def _split_weight(total: int, rng: random.Random) -> list[int]:
+    """Split a total weight into parcels of 50 to 1,500 kg."""
+    weights: list[int] = []
+    while total > 1500:
+        weight = rng.randint(300, 1500)
+        weights.append(weight)
+        total -= weight
+    weights.append(max(total, 50))
+    return weights
+
+
 def _consignments(
     now: datetime,
     hubs: list[Hub],
@@ -189,45 +201,60 @@ def _consignments(
     leaving: list[Placed],
     parked: list[Placed],
 ) -> list[Consignment]:
-    """About 40 parcels: on the planted, moving, leaving and parked trucks, plus unassigned."""
+    """Parcels sized so each loaded truck hits its target load, plus delivered and booked ones."""
     status = ConsignmentStatus
     parcels: list[Consignment] = []
 
-    def make(truck_no, origin, dest, state, n=1) -> None:
-        for _ in range(n):
-            seq = len(parcels) + 1
-            phone = f"+91970000{seq:04d}" if rng.random() < 0.5 else None
-            parcels.append(
-                Consignment(
-                    lr_no=f"LR{26120000 + seq}",
-                    truck_no=truck_no,
-                    origin_hub_id=origin.id,
-                    destination_hub_id=dest.id,
-                    customer_phone=phone,
-                    status=state,
-                    created_at=now - timedelta(hours=rng.randint(8, 72)),
-                )  # fmt: skip
+    def make(truck_no, origin, dest, state, weight) -> None:
+        seq = len(parcels) + 1
+        phone = f"+91970000{seq:04d}" if rng.random() < 0.5 else None
+        parcels.append(
+            Consignment(
+                lr_no=f"LR{26120000 + seq}",
+                truck_no=truck_no,
+                origin_hub_id=origin.id,
+                destination_hub_id=dest.id,
+                customer_phone=phone,
+                weight_kg=weight,
+                status=state,
+                created_at=now - timedelta(hours=rng.randint(8, 72)),
             )
+        )
 
-    planted_load = [
-        (4, status.LOADED),
-        (2, status.LOADED),
-        (0, status.LOADED),
-        (3, status.IN_TRANSIT),
-    ]
-    for p, (n, state) in zip(planted, planted_load, strict=True):
-        make(p.truck.truck_no, p.origin, p.dest, state, n)
-    extra = set(rng.sample(range(len(moving)), 4))
-    for i, p in enumerate(moving):
-        make(p.truck.truck_no, p.origin, p.dest, status.IN_TRANSIT, 2 if i in extra else 1)
-    for p in leaving:
-        make(p.truck.truck_no, p.origin, p.dest, status.LOADED)
+    held, no_driver, _workshop, stopped = planted
+    loaded = [(held, status.LOADED), (no_driver, status.LOADED), (stopped, status.IN_TRANSIT)]
+    loaded += [(p, status.IN_TRANSIT) for p in moving] + [(p, status.LOADED) for p in leaving]
+    for p, state in loaded:
+        truck = p.truck
+        pct = data.PLANTED_LOAD_PCT.get(truck.truck_no) or rng.randint(20, 100)
+        for weight in _split_weight(truck.capacity_kg * pct // 100, rng):
+            make(truck.truck_no, p.origin, p.dest, state, weight)
     for p in parked:
-        make(p.truck.truck_no, p.origin, p.dest, status.DELIVERED)
+        make(p.truck.truck_no, p.origin, p.dest, status.DELIVERED, rng.randint(50, 1500))
     for _ in range(6):
         origin = rng.choice(hubs)
-        make(None, origin, _other(hubs, origin, rng), status.BOOKED)
+        make(None, origin, _other(hubs, origin, rng), status.BOOKED, rng.randint(50, 1500))
     return parcels
+
+
+def _departure_events(now: datetime, rng: random.Random, placed: list[Placed]) -> list[Event]:
+    """Departures in the last 20 hours with planned times; about a third left late."""
+    late = set(rng.sample(range(len(placed)), 5))
+    events = []
+    for i, p in enumerate(placed):
+        departed = now - timedelta(minutes=rng.randint(120, 1200))
+        grace = settings.on_time_grace_min
+        behind = grace + rng.randint(5, 105) if i in late else rng.randint(-10, grace)
+        events.append(
+            Event(
+                truck_no=p.truck.truck_no,
+                hub_id=p.origin.id,
+                type=EventType.DEPARTED,
+                occurred_at=departed,
+                planned_departure=departed - timedelta(minutes=behind),
+            )
+        )
+    return events
 
 
 def seed_database(session: Session) -> None:
@@ -242,12 +269,19 @@ def seed_database(session: Session) -> None:
     moving = _moving(now, hubs, drivers[3:16], rng)
     leaving = _leaving(now, hubs, drivers[16:], rng)
     parked = _parked(now, hubs, rng)
-    trucks = [p.truck for p in planted + moving + leaving + parked]
+    placed = planted + moving + leaving + parked
+    trucks = [p.truck for p in placed]
+    for p in placed:
+        p.truck.capacity_kg = rng.randrange(7000, 16001, 500)
+        if p.truck.is_loaded:
+            p.truck.origin_hub_id, p.truck.destination_hub_id = p.origin.id, p.dest.id
     session.add_all(trucks)
     session.flush()
     session.add_all(_stopped_pings(now) + _arrival_events(trucks))
+    session.add_all(_departure_events(now, rng, moving + [planted[3]]))
     session.add_all(_consignments(now, hubs, rng, planted, moving, leaving, parked))
     session.commit()
+    rules.evaluate(session)
 
 
 def main() -> None:
@@ -257,7 +291,7 @@ def main() -> None:
         seed_database(session)
         counts = {
             m.__tablename__: session.exec(select(func.count()).select_from(m)).one()
-            for m in (Hub, Driver, Truck, Consignment, Ping, Event)
+            for m in (Hub, Driver, Truck, Consignment, Ping, Event, Alert)
         }
     engine.dispose()
     print("Cleared existing data and seeded:", counts)

@@ -17,7 +17,7 @@ HUBS = [
     HubSeed("Hubballi", 15.3647, 75.1240, "Ramesh Patil", "+919000000001"),
     HubSeed("Pune", 18.5204, 73.8567, "Sanjay Kulkarni", "+919000000002"),
     HubSeed("Bengaluru", 12.9716, 77.5946, "Suresh Gowda", "+919000000003"),
-    HubSeed("Mumbai", 19.0760, 72.8777, "Amit Deshmukh", "+919000000004"),
+    HubSeed("Belgaum", 15.8497, 74.4977, "Prashant Joshi", "+919000000004"),
     HubSeed("Hyderabad", 17.3850, 78.4867, "Venkat Reddy", "+919000000005"),
 ]
 
@@ -33,6 +33,9 @@ HELD_TRUCK = "MH12AB1234"  # loaded at Pune, held 6 hours
 NO_DRIVER_TRUCK = "KA25CD5678"  # at Hubballi, no driver, departure overdue
 WORKSHOP_TRUCK = "KA22EF9012"  # repaired, ready, not dispatched
 STOPPED_TRUCK = "KA01JK7788"  # stopped on the highway for over an hour
+
+# Load percentage of the planted loaded trucks (others get a random 20 to 100)
+PLANTED_LOAD_PCT = {HELD_TRUCK: 55, NO_DRIVER_TRUCK: 80}
 
 HIGHWAY_SPOT = (14.2251, 76.3980)  # NH48 near Chitradurga, far from any hub
 
