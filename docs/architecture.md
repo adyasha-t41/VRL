@@ -35,9 +35,16 @@ hubs, drivers, trucks, consignments, pings, events, alerts.
 - Delay reasons (from hub manager via WhatsApp): waiting load, no driver, docks full,
   leaving now, ready, no reply.
 
+- Parcel status follows its truck. A parcel becomes "delivered" when its truck is confirmed
+  at the destination hub; truck_no stays on the row as a record of which truck carried it.
+
 ## API (first cut)
 GET /kpis, GET /trucks, GET /trucks/{truck_no}, GET /alerts,
 POST /alerts/{id}/ack, POST /whatsapp/webhook, POST /sim/start, POST /sim/reset
 
 ## Mocked vs real
 Mocked: GPS, trucks, drivers, parcels. Real: geofence logic, rules, WhatsApp flow.
+
+## Future scope
+- Parcels are modelled as a single trip from origin to destination on one truck.
+  Transfers between trucks at a hub (multi-leg parcels) are a later phase.

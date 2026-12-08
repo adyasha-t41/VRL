@@ -44,3 +44,13 @@ class DelayReason(StrEnum):
     LEAVING_NOW = "leaving_now"
     READY = "ready"
     NO_REPLY = "no_reply"
+
+
+class ConsignmentStatus(StrEnum):
+    """Parcel status; follows its truck."""
+
+    BOOKED = "booked"
+    LOADED = "loaded"
+    IN_TRANSIT = "in_transit"
+    AT_HUB = "at_hub"
+    DELIVERED = "delivered"
