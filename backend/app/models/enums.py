@@ -75,5 +75,8 @@ class MessageStatus(StrEnum):
     """Delivery state; mock means it was only logged, never sent."""
 
     MOCK = "mock"
-    SENT = "sent"
+    QUEUED = "queued"  # saved, network call not finished (a crash leaves it here, never retried)
+    SENT = "sent"  # Twilio accepted it
     FAILED = "failed"
+    RECEIVED = "received"  # an incoming Twilio message
+    REPLY = "reply"  # the bot's TwiML answer to an incoming message

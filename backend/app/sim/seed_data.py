@@ -34,6 +34,13 @@ NO_DRIVER_TRUCK = "KA25CD5678"  # at Hubballi, no driver, departure overdue
 WORKSHOP_TRUCK = "KA22EF9012"  # repaired, ready, not dispatched
 STOPPED_TRUCK = "KA01JK7788"  # stopped on the highway for over an hour
 
+PLANTED_TRUCKS = (
+    HELD_TRUCK,
+    NO_DRIVER_TRUCK,
+    WORKSHOP_TRUCK,
+    STOPPED_TRUCK,
+)  # the simulator leaves these alone
+
 # Load percentage of the planted loaded trucks (others get a random 20 to 100)
 PLANTED_LOAD_PCT = {HELD_TRUCK: 55, NO_DRIVER_TRUCK: 80}
 

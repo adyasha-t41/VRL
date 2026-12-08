@@ -7,7 +7,14 @@ from sqlmodel import Session, col, select
 from app import clock
 from app.config import settings
 from app.models import Alert, Hub, Message, Truck
-from app.models.enums import AlertType, DelayReason, MessageDirection, OwnerRole
+from app.models.enums import (
+    AlertStatus,
+    AlertType,
+    DelayReason,
+    MessageDirection,
+    MessageStatus,
+    OwnerRole,
+)
 from app.services import templates
 from app.services.fleet import UNRESOLVED, minutes_between, owner_role
 from app.services.rules import stopped_since
@@ -23,6 +30,29 @@ class NotifyResult:
     sent: int = 0
     skipped: int = 0
     capped: int = 0
+    failed: int = 0
+    not_attempted: int = 0  # left untouched because an earlier send failed
+
+
+@dataclass
+class Planned:
+    """One message a run would send."""
+
+    alert: Alert
+    level: int
+    role: OwnerRole
+    phone: str
+    body: str
+    is_retry: bool = False
+
+
+@dataclass
+class Plan:
+    """What a run would do: messages to send, alerts without a phone, alerts over the cap."""
+
+    send: list[Planned]
+    skipped: list[Alert]
+    capped: list[Planned]
 
 
 def _phone_for(session: Session, alert: Alert, level: int) -> str:
@@ -77,51 +107,91 @@ def _escalation_note(alert: Alert, hub: Hub | None, now: datetime) -> str | None
     return f"Open for {templates.fmt_duration(minutes_between(alert.created_at, now))}."
 
 
-def _notify_one(session: Session, sender: Sender, alert: Alert, now: datetime) -> bool:
-    """Message the current owner and record it; False if there is no phone."""
-    level = alert.escalation_level
-    phone = _phone_for(session, alert, level)
-    role: OwnerRole = owner_role(level)
-    if not phone:
-        logger.warning("alert %s: no phone for %s, skipping", alert.id, role.value)
+def _needs_retry(session: Session, alert: Alert) -> bool:
+    """True if the alert is open and its latest outbound message failed."""
+    if alert.status != AlertStatus.OPEN:
         return False
-    body = _body(session, alert, level, now)
-    outcome = sender.send(phone, body)
-    session.add(
-        Message(
-            created_at=now,
-            direction=MessageDirection.OUTBOUND,
-            phone=phone,
-            role=role,
-            alert_id=alert.id,
-            body=body,
-            status=outcome.status,
-            provider_sid=outcome.provider_sid,
+    latest = session.exec(
+        select(Message)
+        .where(
+            Message.alert_id == alert.id,
+            Message.direction == MessageDirection.OUTBOUND,
+            Message.status != MessageStatus.REPLY,
         )
-    )
-    alert.notified_level = level
-    alert.last_notified_at = now
-    session.commit()  # the message row and notified_level land together
-    return True
+        .order_by(col(Message.created_at).desc(), col(Message.id).desc())
+    ).first()
+    return latest is not None and latest.status == MessageStatus.FAILED
 
 
-def notify(session: Session, sender: Sender | None = None) -> NotifyResult:
-    """Message the owner of every unresolved alert whose level has not been messaged yet."""
-    sender = sender or get_sender()
+def _is_due(session: Session, alert: Alert, retry_failed: bool) -> bool | None:
+    """None: nothing to send; False: a first message at this level; True: a retry."""
+    if alert.notified_level is None or alert.notified_level < alert.escalation_level:
+        return False
+    return True if retry_failed and _needs_retry(session, alert) else None
+
+
+def plan(session: Session, retry_failed: bool = False) -> Plan:
+    """Decide what a run would send, without sending or writing anything."""
     now = clock.now()
-    result = NotifyResult()
+    result = Plan(send=[], skipped=[], capped=[])
     alerts = session.exec(
         select(Alert)
         .where(col(Alert.status).in_(UNRESOLVED))
         .order_by(col(Alert.created_at), col(Alert.id))
     ).all()
     for alert in alerts:
-        if alert.notified_level is not None and alert.notified_level >= alert.escalation_level:
+        is_retry = _is_due(session, alert, retry_failed)
+        if is_retry is None:
             continue
-        if result.sent >= settings.max_messages_per_run:
-            result.capped += 1
-        elif _notify_one(session, sender, alert, now):
-            result.sent += 1
-        else:
-            result.skipped += 1
+        level = alert.escalation_level if not is_retry else alert.notified_level
+        phone = _phone_for(session, alert, level)
+        if not phone:
+            logger.warning("alert %s: no phone for %s, skipping", alert.id, owner_role(level).value)
+            result.skipped.append(alert)
+            continue
+        item = Planned(
+            alert, level, owner_role(level), phone, _body(session, alert, level, now), is_retry
+        )
+        full = len(result.send) >= settings.max_messages_per_run
+        (result.capped if full else result.send).append(item)
+    return result
+
+
+def _send_one(session: Session, sender: Sender, item: Planned) -> MessageStatus:
+    """Record the message and notified_level first, then send, then store the outcome."""
+    now = clock.now()
+    alert = item.alert
+    message = Message(
+        created_at=now,
+        direction=MessageDirection.OUTBOUND,
+        phone=item.phone,
+        role=item.role,
+        alert_id=alert.id,
+        body=item.body,
+        status=MessageStatus.QUEUED,
+    )
+    session.add(message)
+    alert.notified_level = item.level
+    alert.last_notified_at = now
+    session.commit()  # committed before the network call, so a crash can never re-send
+    outcome = sender.send(item.phone, item.body)
+    message.status = outcome.status
+    message.provider_sid = outcome.provider_sid
+    session.commit()
+    return outcome.status
+
+
+def notify(
+    session: Session, sender: Sender | None = None, retry_failed: bool = False
+) -> NotifyResult:
+    """Send what plan() says; stop at the first failed send, which is never retried by itself."""
+    sender = sender or get_sender()
+    todo = plan(session, retry_failed)
+    result = NotifyResult(skipped=len(todo.skipped), capped=len(todo.capped))
+    for index, item in enumerate(todo.send):
+        if _send_one(session, sender, item) == MessageStatus.FAILED:
+            result.failed = 1
+            result.not_attempted = len(todo.send) - index - 1
+            break
+        result.sent += 1
     return result

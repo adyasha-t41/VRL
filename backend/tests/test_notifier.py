@@ -7,7 +7,9 @@ from app.config import settings
 from app.database import engine
 from app.models import Alert, Hub
 from app.models.enums import AlertStatus, DelayReason, MessageDirection, MessageStatus, OwnerRole
+from app.services import sender
 from app.services.notifier import notify
+from app.services.sender import make_client as real_make_client
 from tests.helpers import (
     DELAYED,
     HELD,
@@ -234,6 +236,8 @@ def test_fleet_message_asks_for_a_reason_on_hub_alerts_but_only_ok_on_road_alert
 
 def test_seed_in_twilio_mode_sends_nothing(monkeypatch):
     monkeypatch.setattr(settings, "whatsapp_mode", "twilio")
+    monkeypatch.setattr(settings, "twilio_auth_token", "")  # no credentials, whatever .env says
+    monkeypatch.setattr(sender, "make_client", real_make_client)  # undo the test guard
     reseed(notify_now=True)  # asks the seed to notify, but it must not in twilio mode
     assert messages_for() == []
     with Session(engine) as s:

@@ -1,12 +1,13 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.models.enums import (
     AlertStatus,
     AlertType,
     ConsignmentStatus,
     DelayReason,
+    EventType,
     MessageDirection,
     MessageStatus,
     OwnerRole,
@@ -143,3 +144,36 @@ class IncomingOut(BaseModel):
     """The bot's reply to an incoming message."""
 
     reply: str
+
+
+class PingIn(BaseModel):
+    """One GPS reading; ts must carry a timezone."""
+
+    truck_no: str
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    ts: AwareDatetime
+    speed_kmph: float | None = Field(default=None, ge=0)
+
+
+class PingOut(BaseModel):
+    """What a ping did: whether it was stored and the truck's state afterwards."""
+
+    stored: bool
+    status: TruckStatus
+    current_hub_id: int | None
+    events: list[EventType]
+
+
+class SimStartIn(BaseModel):
+    """Optional settings for POST /sim/start."""
+
+    factor: float | None = Field(default=None, ge=1, le=1000)
+
+
+class SimStatusOut(BaseModel):
+    """State of the simulator."""
+
+    running: bool
+    factor: float
+    simulated_time: datetime

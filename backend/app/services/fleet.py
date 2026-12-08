@@ -18,7 +18,7 @@ from app.services.geo import haversine_km
 from app.services.rules import is_held_at_hub, starting_level
 
 UNRESOLVED = (AlertStatus.OPEN, AlertStatus.ACKNOWLEDGED)
-ON_TRUCK = (ConsignmentStatus.LOADED, ConsignmentStatus.IN_TRANSIT)
+ON_TRUCK = (ConsignmentStatus.LOADED, ConsignmentStatus.IN_TRANSIT, ConsignmentStatus.AT_HUB)
 OWNERS = (OwnerRole.HUB_MANAGER, OwnerRole.FLEET_MANAGER, OwnerRole.DIRECTOR)
 
 

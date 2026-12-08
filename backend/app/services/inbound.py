@@ -63,6 +63,7 @@ def _alerts_messaged(session: Session, phone: str) -> list[Alert]:
         .where(
             Message.phone == phone,
             Message.direction == MessageDirection.OUTBOUND,
+            Message.status != MessageStatus.FAILED,  # a failed send never reached the person
             col(Message.alert_id).is_not(None),
         )
         .order_by(col(Message.created_at).desc(), col(Message.id).desc())
@@ -103,12 +104,23 @@ def _apply(session: Session, alert: Alert, parsed: Parsed) -> str:
     return templates.confirmation_text(alert.id, alert.truck_no, parsed.reason)
 
 
-def _log(session: Session, phone: str, body: str, reply: str, alert: Alert | None) -> None:
-    """Store the incoming message and the bot's reply."""
+def _log(
+    session: Session,
+    phone: str,
+    body: str,
+    reply: str,
+    alert: Alert | None,
+    sid: str | None = None,
+) -> None:
+    """Store the incoming message and the bot's reply (mock rows, or Twilio rows if sid is set)."""
     now = clock.now()
     role = owner_role(alert.escalation_level) if alert else None
     alert_id = alert.id if alert else None
-    for direction, text in ((MessageDirection.INBOUND, body), (MessageDirection.OUTBOUND, reply)):
+    rows = (
+        (MessageDirection.INBOUND, body, MessageStatus.RECEIVED if sid else MessageStatus.MOCK),
+        (MessageDirection.OUTBOUND, reply, MessageStatus.REPLY if sid else MessageStatus.MOCK),
+    )
+    for direction, text, status in rows:
         session.add(
             Message(
                 created_at=now,
@@ -117,18 +129,55 @@ def _log(session: Session, phone: str, body: str, reply: str, alert: Alert | Non
                 role=role,
                 alert_id=alert_id,
                 body=text,
-                status=MessageStatus.MOCK,
+                status=status,
+                provider_sid=sid,
             )
         )
     session.commit()
 
 
-def handle_incoming(session: Session, phone: str, body: str) -> str:
-    """Process one incoming message; log it and the reply, and return the reply text."""
+def alert_for_sid(session: Session, sid: str) -> int | None:
+    """The alert of one of our own messages, found by its Twilio SID (for quoted replies)."""
+    return session.exec(
+        select(Message.alert_id).where(
+            Message.provider_sid == sid,
+            Message.direction == MessageDirection.OUTBOUND,
+            Message.status != MessageStatus.REPLY,
+        )
+    ).first()
+
+
+def earlier_reply(session: Session, sid: str) -> str | None:
+    """The reply already given to an incoming Twilio message, if it was processed before."""
+    return session.exec(
+        select(Message.body).where(
+            Message.provider_sid == sid,
+            Message.direction == MessageDirection.OUTBOUND,
+            Message.status == MessageStatus.REPLY,
+        )
+    ).first()
+
+
+def handle_incoming(
+    session: Session,
+    phone: str,
+    body: str,
+    quoted_alert_id: int | None = None,
+    sid: str | None = None,
+) -> str:
+    """Process one incoming message; log it and the reply, and return the reply text.
+
+    A quoted alert id is used only when the text has no id; a known sid (Twilio) that was
+    already processed returns the earlier reply without acting again.
+    """
+    if sid and (previous := earlier_reply(session, sid)) is not None:
+        return previous
     parsed = parse(body)
+    if parsed.alert_id is None:
+        parsed.alert_id = quoted_alert_id
     alert, reply = None, templates.help_text()
     if parsed.understood:
         alert, problem = _pick_alert(session, phone, parsed)
         reply = problem or _apply(session, alert, parsed)
-    _log(session, phone, body, reply, alert)
+    _log(session, phone, body, reply, alert, sid)
     return reply
