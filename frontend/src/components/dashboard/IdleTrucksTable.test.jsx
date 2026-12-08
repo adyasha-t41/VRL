@@ -6,18 +6,20 @@ const rows = [
   {
     id: '1',
     plate: 'KA25 LM 2211',
-    hub: 'hubballi',
+    hubName: 'Hubballi',
     idleHours: 6.4,
     loadPct: 0,
-    reason: 'waiting_load',
+    reasonLabel: 'Waiting for load',
+    ownerLabel: 'Hub mgr · Hubballi',
   },
   {
     id: '2',
     plate: 'MH12 QR 1190',
-    hub: 'pune',
+    hubName: 'Pune',
     idleHours: 3.2,
     loadPct: 100,
-    reason: 'docks_full',
+    reasonLabel: 'Docks full',
+    ownerLabel: 'Hub mgr · Pune',
   },
 ]
 
@@ -34,7 +36,6 @@ describe('IdleTrucksTable', () => {
 
   it('shows the count badge in the header', () => {
     render(<IdleTrucksTable rows={rows} />)
-    // Header count badge
     expect(screen.getByText('2')).toBeInTheDocument()
   })
 

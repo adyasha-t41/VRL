@@ -15,8 +15,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { HUB_BY_ID, reasonLabel } from '@/data/fleet'
-import { owners } from '@/data/fleet'
 import { fmtHours } from './status'
 
 function LoadBar({ pct }) {
@@ -71,7 +69,7 @@ export function IdleTrucksTable({ rows }) {
                     <TableCell className="pl-5 font-medium tabular-nums">
                       {t.plate}
                     </TableCell>
-                    <TableCell>{HUB_BY_ID[t.hub]?.name}</TableCell>
+                    <TableCell>{t.hubName ?? '—'}</TableCell>
                     <TableCell>
                       <span
                         className={
@@ -87,10 +85,10 @@ export function IdleTrucksTable({ rows }) {
                       <LoadBar pct={t.loadPct ?? 0} />
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{reasonLabel(t.reason)}</Badge>
+                      <Badge variant="outline">{t.reasonLabel}</Badge>
                     </TableCell>
                     <TableCell className="pr-5 text-sm text-muted-foreground">
-                      {owners.hub(t.hub)}
+                      {t.ownerLabel}
                     </TableCell>
                   </TableRow>
                 )
