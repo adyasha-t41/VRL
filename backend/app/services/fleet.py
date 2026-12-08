@@ -15,6 +15,7 @@ from app.config import settings
 from app.models import Alert, Consignment, Driver, Hub, Truck
 from app.models.enums import AlertStatus, ConsignmentStatus, OwnerRole, TruckStatus
 from app.services.geo import haversine_km
+from app.services.rules import is_held_at_hub, starting_level
 
 UNRESOLVED = (AlertStatus.OPEN, AlertStatus.ACKNOWLEDGED)
 ON_TRUCK = (ConsignmentStatus.LOADED, ConsignmentStatus.IN_TRANSIT)
@@ -102,16 +103,6 @@ def _eta_minutes(truck: Truck, hubs: dict[int, Hub]) -> int | None:
     return round(km / settings.avg_speed_kmph * 60)
 
 
-def _is_idle(truck: Truck, minutes_at_hub: int | None) -> bool:
-    """At a hub, loaded, and parked longer than the idle threshold."""
-    return (
-        truck.status == TruckStatus.AT_HUB
-        and truck.is_loaded
-        and minutes_at_hub is not None
-        and minutes_at_hub > settings.hub_idle_hours * 60
-    )
-
-
 def _truck_out(truck: Truck, driver: Driver | None, ref: _Lookups, now: datetime) -> TruckOut:
     """Build one truck row, computing idle time, load, ETA and alert state."""
     count, kg = ref.totals.get(truck.truck_no, (0, 0))
@@ -128,7 +119,7 @@ def _truck_out(truck: Truck, driver: Driver | None, ref: _Lookups, now: datetime
         hub_id=truck.current_hub_id,
         hub_name=_hub_name(ref.hubs, truck.current_hub_id),
         minutes_at_hub=minutes_at_hub,
-        is_idle=_is_idle(truck, minutes_at_hub),
+        is_idle=is_held_at_hub(truck, now),
         driver_name=driver.name if driver else None,
         driver_phone=driver.phone if driver else None,
         delay_reason=alert.reason if alert else None,
@@ -157,12 +148,18 @@ def _alert_out(alert: Alert, hubs: dict[int, Hub], now: datetime) -> AlertOut:
         reason=alert.reason,
         escalation_level=alert.escalation_level,
         owner_role=owner_role(alert.escalation_level),
+        is_escalated=alert.escalation_level > starting_level(alert.type),
         age_minutes=minutes_between(alert.created_at, alert.resolved_at or now),
         created_at=alert.created_at,
         last_notified_at=alert.last_notified_at,
         acknowledged_at=alert.acknowledged_at,
         resolved_at=alert.resolved_at,
     )
+
+
+def alert_to_out(session: Session, alert: Alert, now: datetime) -> AlertOut:
+    """One alert in the same shape as GET /alerts."""
+    return _alert_out(alert, _load_hubs(session), now)
 
 
 def list_hubs(session: Session) -> list[HubOut]:

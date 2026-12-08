@@ -37,6 +37,12 @@ Last updated: 2026-12-08
     KA22EF9012 (workshop, ready 3 h, not dispatched), KA01JK7788 (stopped on the highway 80 min).
   - Reseed right before a demo or test: after 30 min without pings, GPS-offline would flag every moving truck.
 - `Truck.ready_at` added for the ready-not-dispatched rule (threshold `ready_not_dispatched_min = 60`).
+- **Acknowledge** (`app/services/alert_actions.py`, `POST /alerts/{id}/ack`): first ack sets status and
+  `acknowledged_at`, a reason replaces any earlier one (even `no_reply`), never changes the level or resolves.
+  Acknowledging with `no_reply` is accepted and stops the no-reply escalation (known behaviour, tested).
+- **Rules engine** (`app/services/rules.py`, `app/sim/run_rules.py`): `evaluate(session)` raises, escalates and
+  resolves the five alert types; seed runs it once. Road alerts start at level 1, others at level 0.
+  `clock.advance()` / `reset()` added for tests. New config: `departure_delayed_min = 60`.
 - **Read API** (`app/api/`: `hubs`, `trucks`, `alerts`, `kpis`, `schemas`, `deps`; logic in `app/services/fleet.py`,
   `kpis.py`, `geo.py`): computed on read from `clock.now()` and config. New config: `avg_speed_kmph`,
   `on_time_grace_min`, `on_time_window_hours`. Seed now has Belgaum instead of Mumbai, 166 parcels sized to
@@ -62,7 +68,7 @@ Planned in `docs/architecture.md`. Read endpoints are done; `/kpis`, `/trucks` a
 | `GET /trucks` | All trucks with status, hub, driver and alert state | Done |
 | `GET /trucks/{truck_no}` | One truck with its parcels, events and alerts | Done |
 | `GET /alerts` | Alerts newest first, filterable by status | Done |
-| `POST /alerts/{id}/ack` | Acknowledge an alert from the dashboard | Not started |
+| `POST /alerts/{id}/ack` | Acknowledge an alert, optional `{"reason"}`; 404 unknown, 409 resolved, 422 bad reason | Done |
 | `POST /whatsapp/webhook` | Twilio calls this with hub manager replies; captures the delay reason | Not started |
 | `POST /sim/start` | Start the GPS simulator | Not started |
 | `POST /sim/reset` | Stop the simulator and reseed the demo data | Not started |
@@ -81,7 +87,8 @@ The dashboard polls the read endpoints every 5 seconds.
 - CI uses Python 3.11 but the pins were frozen on 3.14. Check the first PR run; if install fails,
   either change the CI Python version or re-pin.
 - After the first PR run, mark `backend` and `frontend` as required checks on `main`.
-- No tests exist yet (pytest and httpx2 are installed for when they are written).
+- Tests: `pytest` in `backend/tests/` (36 tests: rules, escalation, acknowledge). They use a temp database and run in CI.
+  The read endpoints are not covered by pytest yet.
 - Viewing `vrl.db` in a SQLite viewer did not work on the dev machine (VS Code extension needs the `sqlite3`
   tool). Parked; the data is verified present via Python. Revisit later.
 - The schema changed again (route, `capacity_kg`, `weight_kg`, `Event.planned_departure`): delete `vrl.db*` before reseeding.
@@ -89,7 +96,7 @@ The dashboard polls the read endpoints every 5 seconds.
 
 ## Not started
 - GPS simulator (`app/sim/`).
-- Geofence and rules engine (`app/services/`), scheduler (APScheduler).
-- Write endpoints: `/alerts/{id}/ack`, `/whatsapp/webhook`, `/sim/*` (see table above).
+- Geofence service (`app/services/`) and the scheduler (APScheduler) that runs the rules on a timer.
+- Write endpoints: `/whatsapp/webhook`, `/sim/*` (see table above).
 - WhatsApp flow (Twilio): sending alerts, `/whatsapp/webhook`, reason capture, escalation.
 - Frontend dashboard.

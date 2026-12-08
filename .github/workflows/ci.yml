@@ -24,6 +24,8 @@ jobs:
         run: ruff format --check .
       - name: Import check
         run: python -c "import app"
+      - name: Tests
+        run: pytest -q
 
   frontend:
     runs-on: ubuntu-latest

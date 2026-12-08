@@ -44,9 +44,30 @@ consignments: `weight_kg`; events: `planned_departure`), and SQLite will not add
 existing table. **Delete `vrl.db`, `vrl.db-wal` and `vrl.db-shm` before seeding** if you have an older
 database, then run the seed.
 
+## Alert rules
+
+```bash
+python -m app.sim.run_rules
+```
+
+Runs the alert rules once (creates, escalates and resolves alerts). The seed already runs them once at
+the end. Nothing runs them on a schedule yet.
+
+`app.clock.advance()` (used in tests to skip ahead) is for tests only: the offset lives inside one
+process, so it does not affect a separately running server.
+
+## Tests
+
+```bash
+pytest
+```
+
+Run from `backend/`. Tests use their own temporary database (never `vrl.db`) and reseed before every test.
+
 ## Checks (same as CI)
 
 ```bash
 ruff check .
 ruff format --check .
+pytest -q
 ```

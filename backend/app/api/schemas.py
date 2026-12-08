@@ -36,6 +36,12 @@ class ConsignmentOut(BaseModel):
     created_at: datetime
 
 
+class AckRequest(BaseModel):
+    """Optional body for acknowledging an alert."""
+
+    reason: DelayReason | None = None
+
+
 class AlertOut(BaseModel):
     """An alert with its truck, hub and who it currently sits with."""
 
@@ -48,6 +54,7 @@ class AlertOut(BaseModel):
     reason: DelayReason | None
     escalation_level: int
     owner_role: OwnerRole
+    is_escalated: bool
     age_minutes: int
     created_at: datetime
     last_notified_at: datetime | None

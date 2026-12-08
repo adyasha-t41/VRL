@@ -56,7 +56,7 @@ def build_kpis(session: Session, now: datetime, hub_id: int | None = None) -> Kp
         on_time_departure_pct=_on_time_pct(session, now, hub_id),
         open_alerts=len(alerts),
         acknowledged_alerts=sum(1 for a in alerts if a.status == AlertStatus.ACKNOWLEDGED),
-        escalated_alerts=sum(1 for a in alerts if a.escalation_level >= 1),
+        escalated_alerts=sum(1 for a in alerts if a.is_escalated),
         delay_reason_counts={r: reasons.get(r, 0) for r in DelayReason},
         reason_pending=sum(1 for t in idle if t.delay_reason is None),
     )

@@ -9,6 +9,7 @@ from app.config import settings
 from app.database import create_db_and_tables, engine
 from app.models import Alert, Consignment, Driver, Event, Hub, Ping, Truck
 from app.models.enums import ConsignmentStatus, EventType, TruckStatus
+from app.services import rules
 from app.sim import seed_data as data
 
 
@@ -280,6 +281,7 @@ def seed_database(session: Session) -> None:
     session.add_all(_departure_events(now, rng, moving + [planted[3]]))
     session.add_all(_consignments(now, hubs, rng, planted, moving, leaving, parked))
     session.commit()
+    rules.evaluate(session)
 
 
 def main() -> None:
@@ -289,7 +291,7 @@ def main() -> None:
         seed_database(session)
         counts = {
             m.__tablename__: session.exec(select(func.count()).select_from(m)).one()
-            for m in (Hub, Driver, Truck, Consignment, Ping, Event)
+            for m in (Hub, Driver, Truck, Consignment, Ping, Event, Alert)
         }
     engine.dispose()
     print("Cleared existing data and seeded:", counts)

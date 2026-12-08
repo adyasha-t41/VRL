@@ -28,6 +28,7 @@ class Settings(BaseSettings):
 
     # Idle and alert rules
     hub_idle_hours: float = 3
+    departure_delayed_min: int = 60
     stopped_on_route_min: int = 60
     ready_not_dispatched_min: int = 60
     gps_offline_min: int = 30
