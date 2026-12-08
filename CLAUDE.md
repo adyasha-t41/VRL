@@ -17,7 +17,7 @@ Read docs/architecture.md before starting any task.
 - All thresholds (radius, dwell hours, escalation times) live in app/config.py.
 - Type hints and short docstrings. Keep functions small.
 - Secrets only in .env (never hard-code Twilio keys).
-- clock.advance() is for tests only: the time offset lives inside one process and does not affect a separately running server.
+- clock.advance() is used by tests and by the simulator (which runs inside the server process): the time offset lives inside one process and does not affect a separately running script such as python -m app.sim.run_rules.
 - Always start the server from backend/ (the default SQLite path is relative, so another folder creates a different database).
 
 ## Workflow

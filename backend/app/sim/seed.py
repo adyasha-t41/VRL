@@ -7,9 +7,9 @@ from sqlmodel import Session, delete, func, select
 from app import clock
 from app.config import settings
 from app.database import create_db_and_tables, engine
-from app.models import Alert, Consignment, Driver, Event, Hub, Ping, Truck
+from app.models import Alert, Consignment, Driver, Event, Hub, Message, Ping, Truck
 from app.models.enums import ConsignmentStatus, EventType, TruckStatus
-from app.services import rules
+from app.services import notifier, rules
 from app.sim import seed_data as data
 
 
@@ -23,7 +23,7 @@ class Placed(NamedTuple):
 
 def _clear(session: Session) -> None:
     """Delete all rows, children first, so the seed can rerun."""
-    for model in (Alert, Event, Ping, Consignment, Truck, Driver, Hub):
+    for model in (Message, Alert, Event, Ping, Consignment, Truck, Driver, Hub):
         session.execute(delete(model))
 
 
@@ -257,8 +257,9 @@ def _departure_events(now: datetime, rng: random.Random, placed: list[Placed]) -
     return events
 
 
-def seed_database(session: Session) -> None:
-    """Clear everything and insert the demo data, relative to the current time."""
+def seed_database(session: Session, notify: bool = True) -> None:
+    """Clear everything, insert the demo data (relative to now), run the rules, and in mock
+    mode send the first notifications."""
     now = clock.now()
     rng = random.Random(data.RANDOM_SEED)
     _clear(session)
@@ -282,6 +283,8 @@ def seed_database(session: Session) -> None:
     session.add_all(_consignments(now, hubs, rng, planted, moving, leaving, parked))
     session.commit()
     rules.evaluate(session)
+    if notify and settings.whatsapp_mode == "mock":
+        notifier.notify(session)
 
 
 def main() -> None:
@@ -291,7 +294,7 @@ def main() -> None:
         seed_database(session)
         counts = {
             m.__tablename__: session.exec(select(func.count()).select_from(m)).one()
-            for m in (Hub, Driver, Truck, Consignment, Ping, Event, Alert)
+            for m in (Hub, Driver, Truck, Consignment, Ping, Event, Alert, Message)
         }
     engine.dispose()
     print("Cleared existing data and seeded:", counts)

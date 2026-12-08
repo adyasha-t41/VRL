@@ -21,6 +21,7 @@ class Alert(SQLModel, table=True):
     status: AlertStatus = Field(default=AlertStatus.OPEN, index=True)
     reason: DelayReason | None = None
     escalation_level: int = 0
+    notified_level: int | None = None
     created_at: datetime = Field(default_factory=clock.now, sa_type=UtcDateTime)
     last_notified_at: datetime | None = Field(default=None, sa_type=UtcDateTime)
     acknowledged_at: datetime | None = Field(default=None, sa_type=UtcDateTime)

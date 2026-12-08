@@ -8,6 +8,13 @@ import pytest
 # Environment variables beat .env, so tests never touch vrl.db.
 _TMP = tempfile.mkdtemp(prefix="vrl-tests-")
 os.environ["DATABASE_URL"] = f"sqlite:///{_TMP}/test.db"
+# Pin settings a developer's .env could change.
+os.environ.update(
+    WHATSAPP_MODE="mock",
+    DEMO_PHONE="",
+    FLEET_MANAGER_PHONE="+911111111111",
+    DIRECTOR_PHONE="+912222222222",
+)
 
 from fastapi.testclient import TestClient
 from sqlmodel import Session
@@ -16,7 +23,10 @@ from app import clock
 from app.config import settings
 from app.database import create_db_and_tables, engine
 from app.main import app
+from app.services import scheduler, sender
+from app.sim import poll as poll_cli
 from app.sim.seed import seed_database
+from tests.twilio_helpers import FakeTwilioClient
 
 if _TMP not in settings.database_url:
     raise RuntimeError(f"Tests must use the temp database, got {settings.database_url}")
@@ -28,9 +38,39 @@ def fresh_db():
     clock.reset()
     create_db_and_tables()
     with Session(engine) as session:
-        seed_database(session)
+        seed_database(session, notify=False)
     yield
     clock.reset()
+
+
+@pytest.fixture(autouse=True)
+def no_real_twilio(monkeypatch):
+    """A real Twilio client can never be built in tests; code gets a fake that does no network."""
+    monkeypatch.setattr(sender, "make_client", lambda: FakeTwilioClient())
+    monkeypatch.setattr(poll_cli, "make_client", lambda: FakeTwilioClient())
+
+
+@pytest.fixture(autouse=True)
+def clean_scheduler():
+    """No background job or simulation state survives a test."""
+    yield
+    scheduler.shutdown_scheduler()
+    scheduler.reset_sim_state()
+
+
+@pytest.fixture
+def twilio_mode(monkeypatch):
+    """Switch settings to twilio mode with fake credentials (sending needs a fake client)."""
+    for name, value in {
+        "whatsapp_mode": "twilio",
+        "twilio_inbound": "webhook",  # so a test's app startup never starts a poller
+        "twilio_account_sid": "ACtest",
+        "twilio_auth_token": "tok-secret-123",
+        "twilio_whatsapp_from": "whatsapp:+14155238886",
+        "public_base_url": "https://demo.ngrok-free.dev",
+        "twilio_validate_signature": True,
+    }.items():
+        monkeypatch.setattr(settings, name, value)
 
 
 @pytest.fixture

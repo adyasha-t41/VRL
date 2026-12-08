@@ -62,3 +62,21 @@ class OwnerRole(StrEnum):
     HUB_MANAGER = "hub_manager"
     FLEET_MANAGER = "fleet_manager"
     DIRECTOR = "director"
+
+
+class MessageDirection(StrEnum):
+    """Whether a WhatsApp message was sent by us or received."""
+
+    OUTBOUND = "outbound"
+    INBOUND = "inbound"
+
+
+class MessageStatus(StrEnum):
+    """Delivery state; mock means it was only logged, never sent."""
+
+    MOCK = "mock"
+    QUEUED = "queued"  # saved, network call not finished (a crash leaves it here, never retried)
+    SENT = "sent"  # Twilio accepted it
+    FAILED = "failed"
+    RECEIVED = "received"  # an incoming Twilio message
+    REPLY = "reply"  # the bot's TwiML answer to an incoming message

@@ -37,6 +37,27 @@ Last updated: 2026-12-08
     KA22EF9012 (workshop, ready 3 h, not dispatched), KA01JK7788 (stopped on the highway 80 min).
   - Reseed right before a demo or test: after 30 min without pings, GPS-offline would flag every moving truck.
 - `Truck.ready_at` added for the ready-not-dispatched rule (threshold `ready_not_dispatched_min = 60`).
+- **WhatsApp bot, part 1 (mock mode)** (`services/notifier.py`, `inbound.py`, `templates.py`, `sender.py`,
+  `message_log.py`, `api/messages.py`): the notifier messages the owner of each alert's current level once;
+  replies (`2`, `12 2`, `ok`) acknowledge through `alert_actions`. New: `messages` table, `Alert.notified_level`,
+  `whatsapp_mode`, `max_messages_per_run`. `GET /messages`, `POST /whatsapp/mock/incoming` (404 outside mock mode).
+  Nothing is sent in mock mode.
+- **WhatsApp bot, part 2 (Twilio)**: `TwilioSender`, `POST /whatsapp/webhook` (signature checked, TwiML reply,
+  quoted replies, webhook retry guard), `python -m app.sim.notify [--yes] [--retry-failed]` and
+  `python -m app.sim.send_test`. A row is committed before the network call, a failed send is never retried
+  automatically and stops the run. New settings `public_base_url`, `twilio_validate_signature`; new statuses
+  `queued`, `received`, `reply`. Tested with a fake Twilio client only: not yet tried against the real sandbox.
+- **Geofence, simulator and scheduler**: `services/geofence.py` (`process_ping`, arrivals, departures with planned time,
+  stopped, parcel cascade, empty truck after delivery), `POST /pings`, `app/sim/simulator.py` (moving and leaving trucks,
+  planted trucks stay put, seeded jitter, `sim_time_factor` through `clock.advance`), a shared APScheduler in
+  `services/scheduler.py` and `POST /sim/start|stop|reset`, `GET /sim/status`. No schema change. `fleet.ON_TRUCK` now includes
+  `at_hub` parcels. New settings `stopped_confirm_min`, `sim_time_factor`, `sim_tick_seconds`, `sim_ping_interval_min`.
+- **WhatsApp part 2b (polling)**: the trial sandbox has no incoming-message webhook, so `services/poller.py` asks
+  Twilio for new messages every few seconds (`TWILIO_INBOUND=poll`, default), run by an APScheduler job started in the
+  app lifespan (`services/scheduler.py`). Skips old, pre-start, `join ` and already-handled messages, never answers
+  its own messages, caps replies per minute. `python -m app.sim.poll [--once] [--yes]`. New settings
+  `twilio_inbound`, `twilio_poll_seconds`, `inbound_max_age_minutes`, `bot_max_replies_per_minute`. Quoted replies
+  stay webhook-only. `make_client()` added; tests can no longer build a real Twilio client.
 - **Acknowledge** (`app/services/alert_actions.py`, `POST /alerts/{id}/ack`): first ack sets status and
   `acknowledged_at`, a reason replaces any earlier one (even `no_reply`), never changes the level or resolves.
   Acknowledging with `no_reply` is accepted and stops the no-reply escalation (known behaviour, tested).
@@ -69,9 +90,14 @@ Planned in `docs/architecture.md`. Read endpoints are done; `/kpis`, `/trucks` a
 | `GET /trucks/{truck_no}` | One truck with its parcels, events and alerts | Done |
 | `GET /alerts` | Alerts newest first, filterable by status | Done |
 | `POST /alerts/{id}/ack` | Acknowledge an alert, optional `{"reason"}`; 404 unknown, 409 resolved, 422 bad reason | Done |
-| `POST /whatsapp/webhook` | Twilio calls this with hub manager replies; captures the delay reason | Not started |
-| `POST /sim/start` | Start the GPS simulator | Not started |
-| `POST /sim/reset` | Stop the simulator and reseed the demo data | Not started |
+| `GET /messages` | WhatsApp message log (oldest first, `?alert_id=`, `?phone=`) | Done |
+| `POST /whatsapp/mock/incoming` | Pretend incoming message, mock mode only (404 otherwise) | Done |
+| `POST /whatsapp/webhook` | Twilio calls this with incoming replies (form-encoded, signature checked); answers with TwiML; 404 outside twilio mode | Done (untried with real Twilio) |
+| `POST /pings` | A GPS ping `{truck_no, latitude, longitude, ts, speed_kmph?}`; the geofence confirms arrivals, departures and stops | Done |
+| `POST /sim/start` | Start the simulation, optional `{"factor": 1-1000}`; returns `{running, factor, simulated_time}` | Done |
+| `POST /sim/stop` | Stop it; simulated time stays | Done |
+| `POST /sim/reset` | Stop, reset the clock and reseed (equals a fresh seed) | Done |
+| `GET /sim/status` | `{running, factor, simulated_time}` | Done |
 
 The dashboard polls the read endpoints every 5 seconds.
 
@@ -87,16 +113,13 @@ The dashboard polls the read endpoints every 5 seconds.
 - CI uses Python 3.11 but the pins were frozen on 3.14. Check the first PR run; if install fails,
   either change the CI Python version or re-pin.
 - After the first PR run, mark `backend` and `frontend` as required checks on `main`.
-- Tests: `pytest` in `backend/tests/` (36 tests: rules, escalation, acknowledge). They use a temp database and run in CI.
-  The read endpoints are not covered by pytest yet.
+- Tests: `pytest` in `backend/tests/` (252 tests: read API, rules, escalation, acknowledge, notifier, replies, Twilio sender, webhook, notify CLI, poller, geofence, pings, simulator, sim endpoints). They use a temp database and run in CI.
 - Viewing `vrl.db` in a SQLite viewer did not work on the dev machine (VS Code extension needs the `sqlite3`
   tool). Parked; the data is verified present via Python. Revisit later.
-- The schema changed again (route, `capacity_kg`, `weight_kg`, `Event.planned_departure`): delete `vrl.db*` before reseeding.
+- The schema changed again (`messages` table, `Alert.notified_level`): delete `vrl.db*` before reseeding.
 - Always start the server from `backend/`.
 
 ## Not started
-- GPS simulator (`app/sim/`).
-- Geofence service (`app/services/`) and the scheduler (APScheduler) that runs the rules on a timer.
-- Write endpoints: `/whatsapp/webhook`, `/sim/*` (see table above).
-- WhatsApp flow (Twilio): sending alerts, `/whatsapp/webhook`, reason capture, escalation.
+- Running the rules and the notifier on a timer outside the simulation; today they run in the simulation job or from `python -m app.sim.run_rules` and `python -m app.sim.notify`.
+- Re-loading arrived trucks with new parcels (they park empty after delivering).
 - Frontend dashboard.
