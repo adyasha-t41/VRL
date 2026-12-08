@@ -1,0 +1,30 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """App settings; secrets are read from .env, thresholds can be overridden there."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Secrets
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_whatsapp_from: str = ""
+
+    # Storage
+    database_url: str = "sqlite:///./vrl.db"
+
+    # Geofence
+    geofence_radius_m: int = 500
+    geofence_confirm_min: int = 10
+
+    # Idle and alert rules
+    hub_idle_hours: float = 3
+    stopped_on_route_min: int = 60
+
+    # Escalation (hours since alert was raised)
+    escalate_fleet_hours: float = 2
+    escalate_director_hours: float = 4
+
+
+settings = Settings()
