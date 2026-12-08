@@ -25,6 +25,9 @@ GPS simulator → pings → rules engine (geofence, dwell, alerts) → SQLite
 
 ## Tables
 hubs, drivers, trucks, consignments, pings, events, alerts.
+- trucks: route (origin_hub_id, destination_hub_id, set while loaded), capacity_kg, arrived_at_hub,
+  planned_departure, ready_at, last position and ping time.
+- consignments: weight_kg. events: planned_departure (copied at departure, for on-time %).
 
 ## Rules
 - Geofence: 500 m radius; inside/outside for 10 min confirms arrived/departed.
@@ -39,9 +42,18 @@ hubs, drivers, trucks, consignments, pings, events, alerts.
 - Parcel status follows its truck. A parcel becomes "delivered" when its truck is confirmed
   at the destination hub; truck_no stays on the row as a record of which truck carried it.
 
-## API (first cut)
-GET /kpis, GET /trucks, GET /trucks/{truck_no}, GET /alerts,
-POST /alerts/{id}/ack, POST /whatsapp/webhook, POST /sim/start, POST /sim/reset
+## API
+Read endpoints (done): GET /health, GET /hubs, GET /trucks, GET /trucks/{truck_no} (404 if unknown),
+GET /alerts (?status=), GET /kpis. /trucks, /alerts and /kpis take an optional ?hub_id= (trucks at,
+from or heading to that hub). Field names are snake_case with our own status values.
+
+Computed on read, never stored: minutes_at_hub, is_idle (at hub, loaded, past the idle threshold),
+load_pct (kg of loaded or in-transit parcels / capacity_kg, capped at 100), eta_minutes (straight-line
+distance to destination / avg_speed_kmph), age_minutes, KPI counts, on_time_departure_pct (departures in
+the last 24 h that left within on_time_grace_min of plan; null if none), delay_reason_counts (idle trucks
+whose newest unresolved alert has a reason) and reason_pending (idle trucks with no reason yet).
+
+Later: POST /alerts/{id}/ack, POST /whatsapp/webhook, POST /sim/start, POST /sim/reset.
 
 ## Mocked vs real
 Mocked: GPS, trucks, drivers, parcels. Real: geofence logic, rules, WhatsApp flow.

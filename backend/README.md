@@ -21,7 +21,9 @@ cp .env.example .env      # then fill in real values
 uvicorn app.main:app --reload
 ```
 
-Open http://localhost:8000/docs for the API docs, or http://localhost:8000/health.
+Open http://localhost:8000/docs for the API docs and to try every endpoint
+(`/health`, `/hubs`, `/trucks`, `/trucks/{truck_no}`, `/alerts`, `/kpis`).
+Seed first, or the lists are empty. Alerts stay empty until the rules engine exists.
 
 ## Demo data
 
@@ -37,8 +39,10 @@ new pings the GPS-offline rule flags every moving truck. The simulator keeps pin
 
 Set `DEMO_PHONE` in `.env` to send every WhatsApp message to one phone. Reseed after changing it.
 
-The `trucks` table gained a `ready_at` column, and SQLite will not add columns to an existing
-table. If you have an older `vrl.db`, delete `vrl.db`, `vrl.db-wal` and `vrl.db-shm` first.
+The schema has changed since the first version (trucks: `ready_at`, route, `capacity_kg`;
+consignments: `weight_kg`; events: `planned_departure`), and SQLite will not add columns to an
+existing table. **Delete `vrl.db`, `vrl.db-wal` and `vrl.db-shm` before seeding** if you have an older
+database, then run the seed.
 
 ## Checks (same as CI)
 

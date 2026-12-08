@@ -37,7 +37,10 @@ Last updated: 2026-12-08
     KA22EF9012 (workshop, ready 3 h, not dispatched), KA01JK7788 (stopped on the highway 80 min).
   - Reseed right before a demo or test: after 30 min without pings, GPS-offline would flag every moving truck.
 - `Truck.ready_at` added for the ready-not-dispatched rule (threshold `ready_not_dispatched_min = 60`).
-- Empty package ready: `app/services/`.
+- **Read API** (`app/api/`: `hubs`, `trucks`, `alerts`, `kpis`, `schemas`, `deps`; logic in `app/services/fleet.py`,
+  `kpis.py`, `geo.py`): computed on read from `clock.now()` and config. New config: `avg_speed_kmph`,
+  `on_time_grace_min`, `on_time_window_hours`. Seed now has Belgaum instead of Mumbai, 166 parcels sized to
+  each truck's load, truck capacities, routes and 14 departed events (64% on time).
 - `.env.example`, `README.md`, `requirements.txt` (full pinned freeze), `requirements-dev.txt` (ruff, httpx2, pytest).
 
 ### Verified
@@ -49,15 +52,16 @@ Last updated: 2026-12-08
 
 ## API endpoints
 
-Planned in `docs/architecture.md`. Only `/health` exists so far.
+Planned in `docs/architecture.md`. Read endpoints are done; `/kpis`, `/trucks` and `/alerts` take `?hub_id=`, `/alerts` also `?status=`.
 
 | Endpoint | Purpose | Status |
 |---|---|---|
 | `GET /health` | Liveness plus a database check (503 if the database is down) | Done |
-| `GET /kpis` | Dashboard numbers for the director (trucks held, open alerts, and so on) | Not started |
-| `GET /trucks` | All trucks with status, hub, driver and alert state | Not started |
-| `GET /trucks/{truck_no}` | One truck with its parcels, events and alerts | Not started |
-| `GET /alerts` | Alerts, filterable by status | Not started |
+| `GET /hubs` | The five hubs | Done |
+| `GET /kpis` | Dashboard numbers for the director (trucks held, open alerts, and so on) | Done |
+| `GET /trucks` | All trucks with status, hub, driver and alert state | Done |
+| `GET /trucks/{truck_no}` | One truck with its parcels, events and alerts | Done |
+| `GET /alerts` | Alerts newest first, filterable by status | Done |
 | `POST /alerts/{id}/ack` | Acknowledge an alert from the dashboard | Not started |
 | `POST /whatsapp/webhook` | Twilio calls this with hub manager replies; captures the delay reason | Not started |
 | `POST /sim/start` | Start the GPS simulator | Not started |
@@ -80,12 +84,12 @@ The dashboard polls the read endpoints every 5 seconds.
 - No tests exist yet (pytest and httpx2 are installed for when they are written).
 - Viewing `vrl.db` in a SQLite viewer did not work on the dev machine (VS Code extension needs the `sqlite3`
   tool). Parked; the data is verified present via Python. Revisit later.
-- A database created before `ready_at` must be deleted before reseeding.
+- The schema changed again (route, `capacity_kg`, `weight_kg`, `Event.planned_departure`): delete `vrl.db*` before reseeding.
 - Always start the server from `backend/`.
 
 ## Not started
 - GPS simulator (`app/sim/`).
 - Geofence and rules engine (`app/services/`), scheduler (APScheduler).
-- The API endpoints in the table above, except `/health`.
+- Write endpoints: `/alerts/{id}/ack`, `/whatsapp/webhook`, `/sim/*` (see table above).
 - WhatsApp flow (Twilio): sending alerts, `/whatsapp/webhook`, reason capture, escalation.
 - Frontend dashboard.
