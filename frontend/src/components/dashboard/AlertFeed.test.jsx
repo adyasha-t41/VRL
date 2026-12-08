@@ -4,31 +4,37 @@ import { AlertFeed } from './AlertFeed'
 
 const alerts = [
   {
-    id: 'a1',
-    type: 'stopped_on_route',
+    id: 1,
+    typeKey: 'stopped_on_route',
+    typeLabel: 'Stopped on route',
+    typeHint: 'Not moving, outside any hub',
     plate: 'KA20 EF 9012',
-    hub: 'hubballi',
-    ownerLevel: 'fleet',
+    hubName: 'Hubballi',
+    ownerLabel: 'Fleet mgr',
     status: 'open',
     ageMin: 44,
     escalated: true,
   },
   {
-    id: 'a2',
-    type: 'held_at_hub',
+    id: 2,
+    typeKey: 'held_at_hub',
+    typeLabel: 'Held at hub',
+    typeHint: 'Parked longer than planned',
     plate: 'KA25 NP 4532',
-    hub: 'hubballi',
-    ownerLevel: 'hub',
+    hubName: 'Hubballi',
+    ownerLabel: 'Hub mgr · Hubballi',
     status: 'acknowledged',
     ageMin: 55,
     escalated: false,
   },
   {
-    id: 'a3',
-    type: 'missed_departure',
+    id: 3,
+    typeKey: 'departure_delayed',
+    typeLabel: 'Departure delayed',
+    typeHint: 'Past planned departure time',
     plate: 'KA20 ST 8821',
-    hub: 'belgaum',
-    ownerLevel: 'hub',
+    hubName: 'Belgaum',
+    ownerLabel: 'Hub mgr · Belgaum',
     status: 'resolved',
     ageMin: 120,
     escalated: false,
@@ -59,7 +65,11 @@ describe('AlertFeed', () => {
 
   it('is read-only: it exposes no ack/resolve action buttons', () => {
     render(<AlertFeed alerts={alerts} />)
-    // The dashboard only reflects decisions; actions happen on WhatsApp.
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('shows an all-clear message when there are no alerts', () => {
+    render(<AlertFeed alerts={[]} />)
+    expect(screen.getByText(/All clear/i)).toBeInTheDocument()
   })
 })

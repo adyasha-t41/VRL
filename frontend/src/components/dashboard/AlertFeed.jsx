@@ -7,20 +7,14 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { ALERT_TYPES, HUB_BY_ID, owners } from '@/data/fleet'
 import { ALERT_STATUS, fmtMins } from './status'
 
-function ownerName(a) {
-  return a.ownerLevel === 'fleet' ? owners.fleet : owners.hub(a.hub)
-}
-
-// What has been decided — these actions are taken by staff on the WhatsApp
-// bot (ack / resolve replies). The dashboard only reflects them.
+// What has been decided — ack/resolve happen on WhatsApp; the dashboard only
+// reflects the current owner and status.
 function decisionLine(a) {
-  const who = ownerName(a)
-  if (a.status === 'resolved') return `Resolved by ${who}`
-  if (a.status === 'acknowledged') return `Taken by ${who}`
-  return `Waiting for ${who} to respond`
+  if (a.status === 'resolved') return `Resolved by ${a.ownerLabel}`
+  if (a.status === 'acknowledged') return `Taken by ${a.ownerLabel}`
+  return `Waiting for ${a.ownerLabel} to respond`
 }
 
 export function AlertFeed({ alerts }) {
@@ -48,8 +42,12 @@ export function AlertFeed({ alerts }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex-1 space-y-2.5 overflow-y-auto scroll-thin px-4 pb-4 sm:px-5 sm:pb-5">
+        {sorted.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            No alerts. All clear.
+          </p>
+        ) : null}
         {sorted.map((a) => {
-          const type = ALERT_TYPES[a.type]
           const resolved = a.status === 'resolved'
           return (
             <div
@@ -61,7 +59,7 @@ export function AlertFeed({ alerts }) {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium">{type.label}</span>
+                    <span className="font-medium">{a.typeLabel}</span>
                     {a.escalated ? (
                       <Badge variant="danger" className="gap-1">
                         <ArrowUpRight className="size-3" /> Escalated
@@ -72,11 +70,11 @@ export function AlertFeed({ alerts }) {
                     <span className="font-medium tabular-nums text-foreground">
                       {a.plate}
                     </span>{' '}
-                    · {HUB_BY_ID[a.hub]?.name} · {type.hint}
+                    · {a.hubName ?? '—'} · {a.typeHint}
                   </div>
                 </div>
-                <Badge variant={ALERT_STATUS[a.status].variant}>
-                  {ALERT_STATUS[a.status].label}
+                <Badge variant={ALERT_STATUS[a.status]?.variant}>
+                  {ALERT_STATUS[a.status]?.label ?? a.status}
                 </Badge>
               </div>
 

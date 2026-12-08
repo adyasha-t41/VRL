@@ -1,10 +1,9 @@
-import { Clock, Moon, Radio, Sun, Truck } from 'lucide-react'
+import { Clock, Moon, Radio, Sun, Truck, WifiOff } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { Select } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { HUBS } from '@/data/fleet'
 
 const SPEED_OPTIONS = [
   { label: 'Pause', value: 'paused' },
@@ -13,6 +12,7 @@ const SPEED_OPTIONS = [
 ]
 
 export function TopBar({
+  hubs,
   hubFilter,
   onHubChange,
   speed,
@@ -20,8 +20,10 @@ export function TopBar({
   now,
   dark,
   onToggleDark,
+  source,
+  apiBase,
 }) {
-  const live = speed !== 'paused'
+  const isLive = source === 'live'
   return (
     <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
       <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 sm:px-6">
@@ -50,8 +52,8 @@ export function TopBar({
             aria-label="Filter by hub"
           >
             <option value="all">All hubs</option>
-            {HUBS.map((h) => (
-              <option key={h.id} value={h.id}>
+            {hubs.map((h) => (
+              <option key={h.id} value={String(h.id)}>
                 {h.name}
                 {h.hq ? ' (HQ)' : ''}
               </option>
@@ -62,12 +64,20 @@ export function TopBar({
         {/* Right cluster */}
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
           <Badge
-            variant={live ? 'ok' : 'muted'}
+            variant={isLive ? 'ok' : 'warn'}
             className="gap-1.5"
-            title={live ? 'Receiving live updates' : 'Simulation paused'}
+            title={
+              isLive
+                ? `Connected to backend (${apiBase})`
+                : 'Backend unreachable — showing demo data'
+            }
           >
-            <Radio className={live ? 'size-3 animate-pulse-dot' : 'size-3'} />
-            {live ? 'Live' : 'Paused'}
+            {isLive ? (
+              <Radio className="size-3 animate-pulse-dot" />
+            ) : (
+              <WifiOff className="size-3" />
+            )}
+            {isLive ? 'Live API' : 'Demo data'}
           </Badge>
 
           <div className="flex items-center gap-2 tabular-nums">
@@ -81,17 +91,20 @@ export function TopBar({
             </span>
           </div>
 
-          <label className="flex items-center gap-2 text-sm">
-            <span className="hidden text-muted-foreground sm:inline">
-              Demo speed
-            </span>
-            <Segmented
-              size="sm"
-              options={SPEED_OPTIONS}
-              value={speed}
-              onChange={onSpeedChange}
-            />
-          </label>
+          {/* Demo speed only steers the offline simulation */}
+          {!isLive ? (
+            <label className="flex items-center gap-2 text-sm">
+              <span className="hidden text-muted-foreground sm:inline">
+                Demo speed
+              </span>
+              <Segmented
+                size="sm"
+                options={SPEED_OPTIONS}
+                value={speed}
+                onChange={onSpeedChange}
+              />
+            </label>
+          ) : null}
 
           <Button
             variant="outline"

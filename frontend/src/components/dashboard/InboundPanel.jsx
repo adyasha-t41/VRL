@@ -7,20 +7,16 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { HUB_BY_ID } from '@/data/fleet'
-import { dockPlan } from '@/store/useDashboard'
 import { fmtMins } from './status'
 
 function etaTone(min) {
+  if (min == null) return 'muted'
   if (min <= 30) return 'danger' // arriving very soon — plan a dock now
   if (min <= 90) return 'warn'
   return 'muted'
 }
 
-export function InboundPanel({ inbound, hubFilter }) {
-  const hub = hubFilter === 'all' ? null : HUB_BY_ID[hubFilter]
-  const plan = hub ? dockPlan(hub.id) : null
-
+export function InboundPanel({ inbound, hubName, plan }) {
   return (
     <Card className="h-full">
       <CardHeader>
@@ -32,8 +28,8 @@ export function InboundPanel({ inbound, hubFilter }) {
           </Badge>
         </CardTitle>
         <CardDescription>
-          {hub
-            ? `Heading to ${hub.name} — plan docks and loaders.`
+          {hubName
+            ? `Heading to ${hubName} — plan docks and loaders.`
             : 'Heading to any hub. Pick a hub above to plan its docks.'}
         </CardDescription>
       </CardHeader>
@@ -58,15 +54,15 @@ export function InboundPanel({ inbound, hubFilter }) {
               <div className="min-w-0">
                 <div className="font-medium tabular-nums">{t.plate}</div>
                 <div className="text-xs text-muted-foreground">
-                  {HUB_BY_ID[t.from]?.name} → {HUB_BY_ID[t.to]?.name} ·{' '}
-                  {t.loadPct}% full
+                  {t.originName ?? '—'} → {t.destName ?? '—'} · {t.loadPct}%
+                  full
                 </div>
               </div>
               <div className="text-right">
                 <Badge variant={etaTone(t.etaMin)}>
                   ETA {fmtMins(t.etaMin)}
                 </Badge>
-                {t.status === 'alert' ? (
+                {t.delayed ? (
                   <div className="mt-1 text-[11px] font-medium text-danger">
                     delayed
                   </div>
