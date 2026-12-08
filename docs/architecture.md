@@ -30,7 +30,8 @@ hubs, drivers, trucks, consignments, pings, events, alerts.
 - Geofence: 500 m radius; inside/outside for 10 min confirms arrived/departed.
 - Idle: at hub > 3 h or past planned departure.
 - Alerts: held at hub, departure delayed, stopped on route (speed 0 for 60 min
-  outside hubs), ready not dispatched, GPS offline (30 min).
+  outside hubs), ready not dispatched (workshop work finished, ready_at, but not dispatched
+  for 60 min), GPS offline (30 min).
   Escalate to fleet manager after 2 h (or 30 min with no reply), director after 4 h.
 - Delay reasons (from hub manager via WhatsApp): waiting load, no driver, docks full,
   leaving now, ready, no reply.

@@ -18,6 +18,7 @@ class Truck(SQLModel, table=True):
     is_loaded: bool = False
     arrived_at_hub: datetime | None = Field(default=None, sa_type=UtcDateTime)
     planned_departure: datetime | None = Field(default=None, sa_type=UtcDateTime)
+    ready_at: datetime | None = Field(default=None, sa_type=UtcDateTime)
     last_lat: float | None = None
     last_lng: float | None = None
     last_ping_at: datetime | None = Field(default=None, sa_type=UtcDateTime)
