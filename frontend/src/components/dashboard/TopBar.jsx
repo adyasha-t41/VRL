@@ -1,22 +1,13 @@
 import { Clock, Moon, Radio, Sun, Truck, WifiOff } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Segmented } from '@/components/ui/segmented'
 import { Select } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-
-const SPEED_OPTIONS = [
-  { label: 'Pause', value: 'paused' },
-  { label: '1×', value: '1x' },
-  { label: '4×', value: '4x' },
-]
 
 export function TopBar({
   hubs,
   hubFilter,
   onHubChange,
-  speed,
-  onSpeedChange,
   now,
   dark,
   onToggleDark,
@@ -90,21 +81,6 @@ export function TopBar({
               })}
             </span>
           </div>
-
-          {/* Demo speed only steers the offline simulation */}
-          {!isLive ? (
-            <label className="flex items-center gap-2 text-sm">
-              <span className="hidden text-muted-foreground sm:inline">
-                Demo speed
-              </span>
-              <Segmented
-                size="sm"
-                options={SPEED_OPTIONS}
-                value={speed}
-                onChange={onSpeedChange}
-              />
-            </label>
-          ) : null}
 
           <Button
             variant="outline"

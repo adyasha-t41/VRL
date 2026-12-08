@@ -26,8 +26,6 @@ export default function App() {
         hubs={data.hubs}
         hubFilter={hubFilter}
         onHubChange={setHubFilter}
-        speed={data.speed}
-        onSpeedChange={data.setSpeed}
         now={data.now}
         dark={dark}
         onToggleDark={toggleDark}
