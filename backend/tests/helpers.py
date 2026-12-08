@@ -1,12 +1,15 @@
 from datetime import timedelta
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app import clock
 from app.database import engine
-from app.models import Alert, Truck
+from app.models import Alert, Hub, Message, Truck
 from app.models.enums import AlertStatus, AlertType
+from app.services.inbound import handle_incoming
+from app.services.notifier import NotifyResult, notify
 from app.services.rules import RuleResult, evaluate
+from app.sim.seed import seed_database
 
 # Planted demo trucks
 MH, KA25, KA22, KA01 = "MH12AB1234", "KA25CD5678", "KA22EF9012", "KA01JK7788"
@@ -69,3 +72,39 @@ def update(model: type, pk: object, **fields: object) -> None:
         for name, value in fields.items():
             setattr(row, name, value)
         session.commit()
+
+
+def run_notify() -> NotifyResult:
+    """Run the notifier once in a fresh session."""
+    with Session(engine) as session:
+        return notify(session)
+
+
+def reseed(notify_now: bool = False) -> None:
+    """Reseed the temp database, e.g. after changing a setting."""
+    clock.reset()
+    with Session(engine) as session:
+        seed_database(session, notify=notify_now)
+
+
+def messages_for(alert_id: int | None = None, phone: str | None = None) -> list[Message]:
+    """Logged messages, oldest first, optionally for one alert or phone."""
+    with Session(engine) as session:
+        query = select(Message).order_by(col(Message.created_at), col(Message.id))
+        if alert_id is not None:
+            query = query.where(Message.alert_id == alert_id)
+        if phone is not None:
+            query = query.where(Message.phone == phone)
+        return list(session.exec(query))
+
+
+def hub_phone(name: str) -> str:
+    """The manager phone of a hub."""
+    with Session(engine) as session:
+        return session.exec(select(Hub).where(Hub.name == name)).one().manager_phone
+
+
+def reply(phone: str, text: str) -> str:
+    """Send a message to the bot and return its reply."""
+    with Session(engine) as session:
+        return handle_incoming(session, phone, text)

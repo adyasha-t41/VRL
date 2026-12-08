@@ -50,11 +50,29 @@ database, then run the seed.
 python -m app.sim.run_rules
 ```
 
-Runs the alert rules once (creates, escalates and resolves alerts). The seed already runs them once at
-the end. Nothing runs them on a schedule yet.
+Runs the alert rules once (creates, escalates and resolves alerts), then, in mock mode, the notifier. The seed
+already does both once at the end. Nothing runs them on a schedule yet.
 
 `app.clock.advance()` (used in tests to skip ahead) is for tests only: the offset lives inside one
 process, so it does not affect a separately running server.
+
+## WhatsApp bot (mock mode)
+
+`WHATSAPP_MODE=mock` (the default) only logs messages to the `messages` table, so nothing is sent and
+Twilio is not needed. Set `FLEET_MANAGER_PHONE` and `DIRECTOR_PHONE` in `.env` (or `DEMO_PHONE` to use one
+number for everyone), otherwise those alerts are skipped and logged.
+
+```bash
+python -m app.sim.seed                      # seeds, raises alerts, sends the first (mock) messages
+curl localhost:8000/messages                # the log, oldest first (?alert_id= ?phone=)
+curl -X POST localhost:8000/whatsapp/mock/incoming \
+  -H 'Content-Type: application/json' -d '{"from_phone": "+919000000002", "body": "2"}'
+```
+
+Replies: `2` (a reason number, when one alert is waiting), `12 2` (alert 12, reason 2), `12 no driver`, `ok`.
+With several open alerts on one phone the bot asks for `<alert id> <choice>`. `POST /whatsapp/mock/incoming`
+returns 404 when `WHATSAPP_MODE` is not `mock`. After a mock seed, unanswered hub alerts escalate to the fleet
+manager 30 minutes later, once `python -m app.sim.run_rules` runs.
 
 ## Tests
 

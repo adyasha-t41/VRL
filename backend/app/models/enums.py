@@ -62,3 +62,18 @@ class OwnerRole(StrEnum):
     HUB_MANAGER = "hub_manager"
     FLEET_MANAGER = "fleet_manager"
     DIRECTOR = "director"
+
+
+class MessageDirection(StrEnum):
+    """Whether a WhatsApp message was sent by us or received."""
+
+    OUTBOUND = "outbound"
+    INBOUND = "inbound"
+
+
+class MessageStatus(StrEnum):
+    """Delivery state; mock means it was only logged, never sent."""
+
+    MOCK = "mock"
+    SENT = "sent"
+    FAILED = "failed"

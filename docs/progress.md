@@ -37,6 +37,11 @@ Last updated: 2026-12-08
     KA22EF9012 (workshop, ready 3 h, not dispatched), KA01JK7788 (stopped on the highway 80 min).
   - Reseed right before a demo or test: after 30 min without pings, GPS-offline would flag every moving truck.
 - `Truck.ready_at` added for the ready-not-dispatched rule (threshold `ready_not_dispatched_min = 60`).
+- **WhatsApp bot, part 1 (mock mode)** (`services/notifier.py`, `inbound.py`, `templates.py`, `sender.py`,
+  `message_log.py`, `api/messages.py`): the notifier messages the owner of each alert's current level once;
+  replies (`2`, `12 2`, `ok`) acknowledge through `alert_actions`. New: `messages` table, `Alert.notified_level`,
+  `whatsapp_mode`, `max_messages_per_run`. `GET /messages`, `POST /whatsapp/mock/incoming` (404 outside mock mode).
+  Nothing is sent yet; Twilio is part 2.
 - **Acknowledge** (`app/services/alert_actions.py`, `POST /alerts/{id}/ack`): first ack sets status and
   `acknowledged_at`, a reason replaces any earlier one (even `no_reply`), never changes the level or resolves.
   Acknowledging with `no_reply` is accepted and stops the no-reply escalation (known behaviour, tested).
@@ -69,7 +74,9 @@ Planned in `docs/architecture.md`. Read endpoints are done; `/kpis`, `/trucks` a
 | `GET /trucks/{truck_no}` | One truck with its parcels, events and alerts | Done |
 | `GET /alerts` | Alerts newest first, filterable by status | Done |
 | `POST /alerts/{id}/ack` | Acknowledge an alert, optional `{"reason"}`; 404 unknown, 409 resolved, 422 bad reason | Done |
-| `POST /whatsapp/webhook` | Twilio calls this with hub manager replies; captures the delay reason | Not started |
+| `GET /messages` | WhatsApp message log (oldest first, `?alert_id=`, `?phone=`) | Done |
+| `POST /whatsapp/mock/incoming` | Pretend incoming message, mock mode only (404 otherwise) | Done |
+| `POST /whatsapp/webhook` | Twilio calls this with hub manager replies; captures the delay reason | Not started (part 2) |
 | `POST /sim/start` | Start the GPS simulator | Not started |
 | `POST /sim/reset` | Stop the simulator and reseed the demo data | Not started |
 
@@ -87,16 +94,15 @@ The dashboard polls the read endpoints every 5 seconds.
 - CI uses Python 3.11 but the pins were frozen on 3.14. Check the first PR run; if install fails,
   either change the CI Python version or re-pin.
 - After the first PR run, mark `backend` and `frontend` as required checks on `main`.
-- Tests: `pytest` in `backend/tests/` (36 tests: rules, escalation, acknowledge). They use a temp database and run in CI.
-  The read endpoints are not covered by pytest yet.
+- Tests: `pytest` in `backend/tests/` (123 tests: read API, rules, escalation, acknowledge, notifier, replies). They use a temp database and run in CI.
 - Viewing `vrl.db` in a SQLite viewer did not work on the dev machine (VS Code extension needs the `sqlite3`
   tool). Parked; the data is verified present via Python. Revisit later.
-- The schema changed again (route, `capacity_kg`, `weight_kg`, `Event.planned_departure`): delete `vrl.db*` before reseeding.
+- The schema changed again (`messages` table, `Alert.notified_level`): delete `vrl.db*` before reseeding.
 - Always start the server from `backend/`.
 
 ## Not started
 - GPS simulator (`app/sim/`).
 - Geofence service (`app/services/`) and the scheduler (APScheduler) that runs the rules on a timer.
 - Write endpoints: `/whatsapp/webhook`, `/sim/*` (see table above).
-- WhatsApp flow (Twilio): sending alerts, `/whatsapp/webhook`, reason capture, escalation.
+- WhatsApp part 2: the Twilio sender, `/whatsapp/webhook`, running the notifier on a timer.
 - Frontend dashboard.

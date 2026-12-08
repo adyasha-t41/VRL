@@ -62,10 +62,8 @@ def is_gps_offline(truck: Truck, now: datetime) -> bool:
     return _older_than(truck.last_ping_at, now, timedelta(minutes=settings.gps_offline_min))
 
 
-def is_stopped_on_route(session: Session, truck: Truck, now: datetime) -> bool:
-    """Status stopped and the newest pings show speed 0 for long enough."""
-    if truck.status != TruckStatus.STOPPED:
-        return False
+def stopped_since(session: Session, truck: Truck) -> datetime | None:
+    """Start of the unbroken run of speed-0 pings ending at the newest ping."""
     pings = session.exec(
         select(Ping).where(Ping.truck_no == truck.truck_no).order_by(col(Ping.ts).desc())
     )
@@ -74,6 +72,14 @@ def is_stopped_on_route(session: Session, truck: Truck, now: datetime) -> bool:
         if ping.speed_kmph != 0:
             break
         since = ping.ts
+    return since
+
+
+def is_stopped_on_route(session: Session, truck: Truck, now: datetime) -> bool:
+    """Status stopped and the newest pings show speed 0 for long enough."""
+    if truck.status != TruckStatus.STOPPED:
+        return False
+    since = stopped_since(session, truck)
     return since is not None and now - since >= timedelta(minutes=settings.stopped_on_route_min)
 
 

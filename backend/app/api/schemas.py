@@ -7,6 +7,8 @@ from app.models.enums import (
     AlertType,
     ConsignmentStatus,
     DelayReason,
+    MessageDirection,
+    MessageStatus,
     OwnerRole,
     TruckStatus,
 )
@@ -114,3 +116,30 @@ class KpiOut(BaseModel):
     escalated_alerts: int
     delay_reason_counts: dict[DelayReason, int]
     reason_pending: int
+
+
+class MessageOut(BaseModel):
+    """One WhatsApp message in the log."""
+
+    id: int
+    created_at: datetime
+    direction: MessageDirection
+    phone: str
+    role: OwnerRole | None
+    alert_id: int | None
+    body: str
+    status: MessageStatus
+    provider_sid: str | None
+
+
+class IncomingIn(BaseModel):
+    """A pretend incoming WhatsApp message (mock mode)."""
+
+    from_phone: str
+    body: str
+
+
+class IncomingOut(BaseModel):
+    """The bot's reply to an incoming message."""
+
+    reply: str

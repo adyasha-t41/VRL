@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +17,10 @@ class Settings(BaseSettings):
     fleet_manager_phone: str = ""
     director_phone: str = ""
     demo_phone: str = ""  # when set, every WhatsApp recipient uses this number
+
+    # WhatsApp
+    whatsapp_mode: Literal["mock", "twilio"] = "mock"
+    max_messages_per_run: int = 20  # safety cap on proactive messages per notify run
 
     # Storage
     database_url: str = "sqlite:///./vrl.db"
