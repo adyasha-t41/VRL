@@ -201,3 +201,29 @@ TWILIO_INBOUND=poll (default) the app asks Twilio instead; the webhook above sta
   The same scheduler can host the rules job later. Run a single uvicorn worker and a single poller.
 - python -m app.sim.poll --once lists and classifies without acting; --once --yes answers; without --once it loops
   live. The bot's reply text cannot be previewed, because computing it records the answer.
+
+### Telegram mode (WHATSAPP_MODE=telegram)
+A third channel next to mock and twilio; only one is active. Polling only, standard library HTTP, plain text.
+- services/telegram_api.py: call(method, params) posts JSON to the Bot API. It raises TelegramError whose text never
+  holds the token or the URL (the token is scrubbed and the original exception is suppressed); urllib does not log.
+  The token is a SecretStr in config, so printing the settings masks it.
+- TelegramSender (services/sender.py): same Sender interface; returns sent with "<chat>:<message_id>" as the
+  provider_sid, or failed (logged as exception type, code and Telegram's description). No retry. The notifier is
+  unchanged: it still saves the row and notified_level before the call, honours MAX_MESSAGES_PER_RUN and stops at the
+  first failed send. Only its recipient lookup is channel aware (config.telegram_recipient).
+- Chat id to role: outgoing, TELEGRAM_DEMO_CHAT_ID wins for every role; otherwise level 0 uses TELEGRAM_HUB_CHAT_IDS
+  by hub name, level 1 the fleet manager chat, level 2 the director chat; a missing chat is "skipped for no
+  recipient". The chat is stored in messages.phone as "tg:<chat id>" (no schema change; the prefix keeps numeric ids
+  from being read as phone numbers). Incoming, the role is never guessed from the id: handle_incoming picks the alert
+  from the alerts that chat was messaged about and takes the role from its escalation level.
+- services/telegram_poller.py: TelegramPoller asks getUpdates (timeout 0, message updates only) and keeps the next
+  offset, which confirms earlier updates; an update over the reply cap is not confirmed and is asked for again.
+  Ignored, with a reason: not a message, from a bot, no text, older than INBOUND_MAX_AGE_MINUTES or the app start
+  (real time, not the simulator clock), already stored as an inbound row (provider_sid "tg:update:<id>", so a restart
+  that loses the offset cannot answer twice), and chats outside config.telegram_chat_ids() (the demo chat alone if
+  set). /start is answered with a welcome for anyone and logged as an exchange, so it counts toward the reply cap.
+  Replies use inbound.handle_incoming, the same code as WhatsApp. Job id poll_telegram, every TELEGRAM_POLL_SECONDS.
+- Sending: seed and run_rules never send in telegram mode, and notify needs --yes. TELEGRAM_AUTO_NOTIFY=true makes
+  the simulator tick also call the notifier (config.notifies_in_simulation), still capped and stopping at a failure.
+- python -m app.sim.telegram_chats lists chat ids without confirming updates; send_test and notify also work here.
+- GET /config returns whatsapp_mode (mock, twilio or telegram); the dashboard hides its mock reply box unless mock.

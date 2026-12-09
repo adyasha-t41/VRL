@@ -183,6 +183,54 @@ Retries only cover open alerts, count against the same cap and stop at the first
 WhatsApp only delivers free-form messages within 24 hours of your last message to the number. Outside that
 window sends fail (error 63016), so message the sandbox first. The bot's replies are sent like any other message.
 
+## Telegram bot
+
+`WHATSAPP_MODE=telegram` sends alerts to a real Telegram chat through a bot and reads replies back through the
+same parser and acknowledge path as WhatsApp. Only one channel is active at a time (`mock`, `twilio` or `telegram`);
+mock is unchanged. It uses polling only (`getUpdates`): no webhook, no ngrok, no public URL, and no new package.
+Messages are plain text (no parse mode).
+
+`.env` names (the token lives only in `.env` and is never printed or logged):
+
+| Name | Meaning |
+|---|---|
+| `WHATSAPP_MODE=telegram` | turns the channel on |
+| `TELEGRAM_BOT_TOKEN` | the token BotFather gives you (secret) |
+| `TELEGRAM_DEMO_CHAT_ID` | demo: every role (hub, fleet, director) uses this one chat, like `DEMO_PHONE` |
+| `TELEGRAM_FLEET_MANAGER_CHAT_ID`, `TELEGRAM_DIRECTOR_CHAT_ID` | their chats, when no demo chat is set |
+| `TELEGRAM_HUB_CHAT_IDS` | JSON, hub name to chat id, e.g. `{"Pune": "111", "Hubballi": "222"}` |
+| `TELEGRAM_POLL_SECONDS` | how often to ask Telegram for replies (default 3) |
+| `TELEGRAM_AUTO_NOTIFY` | default `false` (see below) |
+
+Chat ids are stored in `messages.phone` as `tg:<chat id>`, with the usual `role`, so `/messages` and the dashboard
+log work as before. A person must message the bot first (Telegram does not let a bot start a chat), so:
+
+```bash
+# 1. In Telegram, talk to @BotFather, send /newbot, copy the token into .env (TELEGRAM_BOT_TOKEN)
+# 2. Set WHATSAPP_MODE=telegram in .env (keep only one WHATSAPP_MODE line)
+# 3. Open your new bot in Telegram, press Start and send any text
+# 4. With the server stopped (two programs reading one bot conflict), from backend/:
+python -m app.sim.telegram_chats              # prints your chat id; it does not consume the messages
+# 5. Put it in .env as TELEGRAM_DEMO_CHAT_ID=<chat id>, then check the setup:
+python -m app.sim.send_test <chat id> "hello" # one message, writes nothing to the database
+python -m app.sim.seed                        # in telegram mode the seed sends nothing
+python -m app.sim.notify                      # dry run: shows what would be sent
+python -m app.sim.notify --yes                # sends the alerts to your chat
+uvicorn app.main:app                          # starts the poller; reply "1 2" in Telegram
+```
+
+Sending follows the Twilio rules: the message row and the alert's `notified_level` are saved before the call, a
+failed send is never retried by itself (`notify --yes --retry-failed`), a run sends at most `MAX_MESSAGES_PER_RUN`
+and stops at the first failure. By default alerts go out only through `notify --yes`. With
+`TELEGRAM_AUTO_NOTIFY=true` (telegram mode only) the simulator's scheduled job also sends them, with the same cap
+and stop-after-first-failure; leave it off unless you want the demo to message the chat by itself.
+
+Replies: the bot ignores messages older than `INBOUND_MAX_AGE_MINUTES` or than the app start, messages from bots,
+non-text updates, updates it already handled (also after a restart), and chats that are not configured, silently.
+`/start` gets a short welcome from anyone. Replies are capped at `BOT_MAX_REPLIES_PER_MINUTE`, and an explicit
+alert id only works for an alert that chat was actually messaged about. `GET /config` reports the channel, and the
+dashboard shows its mock reply box only in mock mode.
+
 ## Tests
 
 ```bash

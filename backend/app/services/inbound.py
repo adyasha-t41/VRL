@@ -136,6 +136,11 @@ def _log(
     session.commit()
 
 
+def log_exchange(session: Session, phone: str, body: str, reply: str, sid: str) -> None:
+    """Store a message and the bot's reply that are not about any alert (e.g. Telegram /start)."""
+    _log(session, phone, body, reply, None, sid)
+
+
 def alert_for_sid(session: Session, sid: str) -> int | None:
     """The alert of one of our own messages, found by its Twilio SID (for quoted replies)."""
     return session.exec(

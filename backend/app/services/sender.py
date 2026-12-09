@@ -1,8 +1,9 @@
 import logging
 from typing import Any, NamedTuple, Protocol
 
-from app.config import settings
+from app.config import TELEGRAM_PREFIX, settings
 from app.models.enums import MessageStatus
+from app.services import telegram_api
 
 logger = logging.getLogger(__name__)
 PREFIX = "whatsapp:"
@@ -16,7 +17,7 @@ class SendResult(NamedTuple):
 
 
 class Sender(Protocol):
-    """Anything that can deliver a WhatsApp message."""
+    """Anything that can deliver a message (WhatsApp, Telegram or the mock)."""
 
     def send(self, phone: str, body: str) -> SendResult:
         """Deliver the message and report the outcome."""
@@ -69,6 +70,47 @@ class TwilioSender:
         return SendResult(MessageStatus.SENT, message.sid)
 
 
+def telegram_chat_id(address: str) -> str:
+    """'tg:123' (how a chat is stored) becomes '123'; a bare id is kept."""
+    address = address.strip()
+    return address[len(TELEGRAM_PREFIX) :] if address.startswith(TELEGRAM_PREFIX) else address
+
+
+class TelegramSender:
+    """Sends plain text through the Telegram Bot API; never raises and never retries."""
+
+    def send(self, phone: str, body: str) -> SendResult:
+        """Send one message to a chat; a failure is returned as 'failed' and logged safely."""
+        chat_id = telegram_chat_id(phone)
+        try:
+            sent = telegram_api.call("sendMessage", {"chat_id": chat_id, "text": body})
+        except Exception as exc:  # any failure must become a 'failed' row, not a crash
+            logger.warning(
+                "telegram send failed: %s code=%s %s",
+                type(exc).__name__,
+                getattr(exc, "code", None),
+                exc if isinstance(exc, telegram_api.TelegramError) else "",
+            )
+            return SendResult(MessageStatus.FAILED)
+        return SendResult(MessageStatus.SENT, f"{chat_id}:{sent['message_id']}")
+
+
+def validate_telegram_config() -> None:
+    """Fail clearly if telegram mode lacks the bot token; warn if no chat is set."""
+    missing = settings.missing_telegram_settings()
+    if missing:
+        raise RuntimeError(
+            "WHATSAPP_MODE=telegram needs these set in .env: "
+            + ", ".join(missing)
+            + " (or set WHATSAPP_MODE=mock)"
+        )
+    if not settings.telegram_chat_ids():
+        logger.warning(
+            "telegram mode has no chat id set (TELEGRAM_DEMO_CHAT_ID or per-role ids): "
+            "alerts will be skipped for no recipient"
+        )
+
+
 def validate_twilio_config() -> None:
     """Fail clearly if twilio mode lacks settings; names only, never values."""
     missing = settings.missing_twilio_settings()
@@ -93,4 +135,6 @@ def get_sender() -> Sender:
     """The sender for the configured mode."""
     if settings.whatsapp_mode == "mock":
         return MockSender()
+    if settings.whatsapp_mode == "telegram":
+        return TelegramSender()
     return TwilioSender(make_client(), settings.twilio_whatsapp_from)

@@ -19,14 +19,16 @@ from app.api import (
 from app.config import settings
 from app.database import create_db_and_tables
 from app.services.scheduler import shutdown_scheduler, start_scheduler
-from app.services.sender import validate_twilio_config
+from app.services.sender import validate_telegram_config, validate_twilio_config
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Check twilio settings, create tables and start the poller (twilio poll mode only)."""
+    """Check the channel's settings, create tables and start its inbound poller (if any)."""
     if settings.whatsapp_mode == "twilio":
         validate_twilio_config()
+    elif settings.whatsapp_mode == "telegram":
+        validate_telegram_config()
     create_db_and_tables()
     start_scheduler()
     yield

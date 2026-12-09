@@ -11,7 +11,7 @@ from app.api.schemas import SimStatusOut
 from app.config import settings
 from app.database import engine
 from app.models import Truck
-from app.services import notifier, poller, rules, sender
+from app.services import notifier, poller, rules, sender, telegram_poller
 from app.sim import simulator
 from app.sim.seed import seed_database
 
@@ -59,21 +59,40 @@ def reset_sim_state() -> None:
     _state.running, _state.factor, _state.last_tick = False, None, None
 
 
-def start_scheduler() -> BackgroundScheduler | None:
-    """Start the jobs this mode needs at app startup (the poller); None if there are none."""
-    if settings.whatsapp_mode != "twilio" or settings.twilio_inbound != "poll":
-        return None
-    scheduler = get_scheduler()
+def _add_job(scheduler: BackgroundScheduler, func, seconds: int, args: list, job_id: str) -> None:
+    """Add an interval job that never overlaps itself."""
     scheduler.add_job(
-        poller.poll_safely,
+        func,
         "interval",
-        seconds=settings.twilio_poll_seconds,
-        args=[sender.make_client(), clock.now()],  # messages from before this start are ignored
-        id="poll_inbound",
+        seconds=seconds,
+        args=args,
+        id=job_id,
         max_instances=1,
         coalesce=True,
         replace_existing=True,
     )
+
+
+def start_scheduler() -> BackgroundScheduler | None:
+    """Start the jobs this mode needs at app startup (an inbound poller); None if there are none."""
+    if settings.whatsapp_mode == "telegram":
+        scheduler = get_scheduler()
+        # a new poller remembers its start time, so older messages are ignored
+        _add_job(
+            scheduler,
+            telegram_poller.poll_safely,
+            settings.telegram_poll_seconds,
+            [telegram_poller.TelegramPoller()],
+            "poll_telegram",
+        )
+        logger.info("polling Telegram every %ss", settings.telegram_poll_seconds)
+        return scheduler
+    if settings.whatsapp_mode != "twilio" or settings.twilio_inbound != "poll":
+        return None
+    scheduler = get_scheduler()
+    # messages from before this start are ignored
+    args = [sender.make_client(), clock.now()]
+    _add_job(scheduler, poller.poll_safely, settings.twilio_poll_seconds, args, "poll_inbound")
     logger.info("polling for incoming WhatsApp messages every %ss", settings.twilio_poll_seconds)
     return scheduler
 
@@ -92,11 +111,11 @@ def sim_status() -> SimStatusOut:
 
 
 def run_sim_tick(real_elapsed_s: float) -> None:
-    """One simulation step: pings, then the rules, then (mock mode only) the notifier."""
+    """One simulation step: pings, rules, then the notifier (mock, or telegram with auto notify)."""
     with Session(engine) as session:
         simulator.tick(session, real_elapsed_s, _factor())
         rules.evaluate(session)
-        if settings.whatsapp_mode == "mock":
+        if settings.notifies_in_simulation():
             notifier.notify(session)
 
 

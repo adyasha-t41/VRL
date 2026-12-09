@@ -183,4 +183,4 @@ class SimStatusOut(BaseModel):
 class ConfigOut(BaseModel):
     """What the frontend may know about the server's settings: only the WhatsApp mode."""
 
-    whatsapp_mode: Literal["mock", "twilio"]
+    whatsapp_mode: Literal["mock", "twilio", "telegram"]

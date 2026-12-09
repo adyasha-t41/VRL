@@ -29,13 +29,13 @@ Contents: 0 Before you start, 1 Automated tests, 2 Seed and look at the data, 3 
 
 ## 1. Automated tests (the fastest check, no setup)
 
-Backend (about 20 seconds, 253 tests, uses its own temporary database, never `vrl.db`):
+Backend (about 20 seconds, 327 tests, uses its own temporary database, never `vrl.db`):
 
 ```bash
 pytest -q
 ```
 
-Expected: `253 passed`. It covers the read API, rules and escalation, acknowledge, the WhatsApp notifier and replies, the
+Expected: `327 passed`. It covers the read API, rules and escalation, acknowledge, the WhatsApp notifier and replies, the
 Twilio sender (with a fake client), the webhook, polling, geofence, `/pings`, the simulator and the `/sim` endpoints.
 No test touches the network.
 
@@ -414,9 +414,31 @@ twilio mode, but the job never sends messages there; use `python -m app.sim.noti
 
 ---
 
+## 9b. Telegram instead of WhatsApp (optional, uses no Twilio balance)
+
+Full setup and the `.env` names are in `backend/README.md` ("Telegram bot"). The short manual test with your phone:
+
+1. Telegram, search **@BotFather**, send `/newbot`, copy the token into `.env` as `TELEGRAM_BOT_TOKEN`.
+   Set `WHATSAPP_MODE=telegram` (one line only). Never paste the token anywhere else.
+2. Open your new bot, press **Start**, send any text.
+3. Stop the server, then from `backend/`: `python -m app.sim.telegram_chats` prints your chat id.
+   Put it in `.env` as `TELEGRAM_DEMO_CHAT_ID=<id>` (every role then uses your chat).
+4. `python -m app.sim.send_test <id> "hello"` should print `status=sent` and the text arrives on your phone.
+5. `python -m app.sim.seed`, then `python -m app.sim.notify` (dry run, lists 5 messages to `tg:<id>`), then
+   `python -m app.sim.notify --yes`: the 5 alerts arrive in Telegram.
+6. `uvicorn app.main:app`, then reply `1 2` in Telegram. Within about 3 seconds the bot confirms, alert 1 is
+   Acknowledged in `/alerts` and in the dashboard feed, and the Messages panel shows your reply with its role.
+   `curl localhost:8000/config` says `telegram`, so the mock reply box is hidden.
+7. Safeguards to try: `/start` gets a welcome, `ok 99` is refused as not assigned, and a message from another
+   Telegram account is ignored without an answer.
+8. Optional: `TELEGRAM_AUTO_NOTIFY=true` plus Reset demo and 60x makes the simulator send the alerts by itself.
+   Leave it `false` normally. Set `WHATSAPP_MODE=mock` again to go back to the offline demo.
+
+---
+
 ## 10. Quick pass/fail checklist
 
-- [ ] `pytest -q` shows 253 passed; `ruff check .` and `ruff format --check .` are clean
+- [ ] `pytest -q` shows 327 passed; `ruff check .` and `ruff format --check .` are clean
 - [ ] Seed prints 5 alerts; `/kpis` shows `idle_trucks` 2 and `open_alerts` 5
 - [ ] `/alerts` shows the five planted alerts with the right owners
 - [ ] A mock reply `2` from Pune acknowledges alert 1; Hubballi `2` asks for an id
@@ -447,7 +469,7 @@ and `/sim/status`, and the hub dropdown adds `?hub_id=`.
 8. Stop the backend: the badge turns red (Offline) and a banner says it can't reach the backend, while the last data
    stays on screen. Start it again and the page recovers by itself.
 
-9. **WhatsApp messages** panel at the bottom lists `/messages`, newest first. In mock mode it also has a reply box:
+9. **Messages** panel at the bottom lists `/messages`, newest first. In mock mode it also has a reply box:
    pick "Send as" (the dropdown lists each phone that outgoing messages were sent to, labelled by role), type e.g.
    `ack 1`, press Send and the bot's reply appears under the box. Try `ack 1`, then the reason number it asks for,
    and watch alert 1 change in the feed. If `.env` sets `DEMO_PHONE`, every message goes to one number, so the
