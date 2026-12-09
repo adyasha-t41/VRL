@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
@@ -177,3 +178,9 @@ class SimStatusOut(BaseModel):
     running: bool
     factor: float
     simulated_time: datetime
+
+
+class ConfigOut(BaseModel):
+    """What the frontend may know about the server's settings: only the WhatsApp mode."""
+
+    whatsapp_mode: Literal["mock", "twilio"]

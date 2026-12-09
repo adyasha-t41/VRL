@@ -1,11 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { TopBar } from '@/components/dashboard/TopBar'
 import { KpiCards } from '@/components/dashboard/KpiCards'
 import { IdleTrucksTable } from '@/components/dashboard/IdleTrucksTable'
 import { AlertFeed } from '@/components/dashboard/AlertFeed'
 import { InboundPanel } from '@/components/dashboard/InboundPanel'
 import { IdleReasonsChart } from '@/components/dashboard/IdleReasonsChart'
-import { useDashboardData } from '@/hooks/useDashboardData'
+import { MessagesPanel } from '@/components/dashboard/MessagesPanel'
+import {
+  idleReasonCounts,
+  idleTrucks,
+  inboundTrucks,
+  useDashboard,
+} from '@/store/useDashboard'
 
 function useDarkMode() {
   const [dark, setDark] = useState(true)
@@ -18,56 +24,83 @@ function useDarkMode() {
 export default function App() {
   const [hubFilter, setHubFilter] = useState('all')
   const [dark, toggleDark] = useDarkMode()
-  const data = useDashboardData(hubFilter)
+  const {
+    hubs,
+    trucks,
+    alerts,
+    kpis,
+    sim,
+    messages,
+    whatsappMode,
+    clock,
+    error,
+    setSpeed,
+    resetDemo,
+    sendReply,
+  } = useDashboard(hubFilter)
+
+  const hubName = hubs.find((h) => String(h.id) === hubFilter)?.name ?? null
+  const idleRows = useMemo(() => idleTrucks(trucks), [trucks])
+  const inbound = useMemo(
+    () => inboundTrucks(trucks, hubName),
+    [trucks, hubName],
+  )
+  const reasons = useMemo(() => idleReasonCounts(kpis), [kpis])
 
   return (
     <div className="min-h-screen bg-background">
       <TopBar
-        hubs={data.hubs}
+        hubs={hubs}
         hubFilter={hubFilter}
         onHubChange={setHubFilter}
-        now={data.now}
+        sim={sim}
+        offline={!!error}
+        clock={clock}
+        onSpeedChange={setSpeed}
+        onReset={resetDemo}
         dark={dark}
         onToggleDark={toggleDark}
-        source={data.source}
-        apiBase={data.apiBase}
       />
 
-      {data.source === 'mock' && !data.loading ? (
-        <div className="border-b border-warn/30 bg-warn/10 px-4 py-2 text-center text-xs text-warn sm:px-6">
-          Backend not reachable at {data.apiBase} — showing demo data. Start the
-          API and it will connect automatically.
-        </div>
-      ) : null}
-
       <main className="mx-auto max-w-[1500px] space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger"
+          >
+            {error}. Showing the last data received; retrying every few seconds.
+          </div>
+        ) : null}
+
         {/* KPI row */}
-        <KpiCards kpis={data.kpis} />
+        <KpiCards kpis={kpis} />
 
         {/* Idle trucks + alert feed — scroll within a fixed height */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <div className="h-[520px] lg:col-span-2">
-            <IdleTrucksTable rows={data.idleRows} />
+            <IdleTrucksTable rows={idleRows} />
           </div>
           <div className="h-[520px] lg:col-span-1">
-            <AlertFeed alerts={data.alerts} />
+            <AlertFeed alerts={alerts} />
           </div>
         </div>
 
         {/* Inbound + why trucks are delayed */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <InboundPanel
-            inbound={data.inbound}
-            hubName={data.selectedHubName}
-            plan={data.plan}
-          />
-          <IdleReasonsChart data={data.reasons} />
+          <InboundPanel inbound={inbound} hubName={hubName} />
+          <IdleReasonsChart data={reasons} />
         </div>
 
+        {/* WhatsApp log (+ mock reply box in mock mode) */}
+        <MessagesPanel
+          messages={messages}
+          whatsappMode={whatsappMode}
+          onSend={sendReply}
+        />
+
         <footer className="pb-4 pt-2 text-center text-xs text-muted-foreground">
-          VRL Control Tower ·{' '}
-          {data.source === 'live' ? 'live data' : 'demo data'} · refreshes every
-          5s
+          VRL Control Tower · data from the backend · refreshes every few
+          seconds
         </footer>
       </main>
     </div>

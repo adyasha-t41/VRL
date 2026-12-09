@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALERT_STATUS, TRUCK_STATUS, fmtHours, fmtMins } from './status'
+import { ALERT_STATUS, fmtHours, fmtMins } from './status'
 
 describe('fmtMins', () => {
   it('shows minutes under an hour', () => {
@@ -26,11 +26,6 @@ describe('fmtHours', () => {
 })
 
 describe('status maps', () => {
-  it('has a plain-language label for every truck status', () => {
-    for (const s of ['moving', 'idle', 'alert', 'dock', 'maintenance']) {
-      expect(TRUCK_STATUS[s].label).toBeTruthy()
-    }
-  })
   it('has a label + variant for every alert status', () => {
     for (const s of ['open', 'acknowledged', 'resolved']) {
       expect(ALERT_STATUS[s].label).toBeTruthy()

@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { ownerLabel, reasonLabel } from '@/data/labels'
 import { fmtHours } from './status'
 
 function LoadBar({ pct }) {
@@ -63,13 +64,14 @@ export function IdleTrucksTable({ rows }) {
             </TableHeader>
             <TableBody>
               {rows.map((t) => {
-                const severe = (t.idleHours ?? 0) >= 5
+                const hours = (t.minutes_at_hub ?? 0) / 60
+                const severe = hours >= 5
                 return (
-                  <TableRow key={t.id}>
+                  <TableRow key={t.truck_no}>
                     <TableCell className="pl-5 font-medium tabular-nums">
-                      {t.plate}
+                      {t.truck_no}
                     </TableCell>
-                    <TableCell>{t.hubName ?? '—'}</TableCell>
+                    <TableCell>{t.hub_name}</TableCell>
                     <TableCell>
                       <span
                         className={
@@ -78,17 +80,19 @@ export function IdleTrucksTable({ rows }) {
                             : 'tabular-nums'
                         }
                       >
-                        {fmtHours(t.idleHours)}
+                        {fmtHours(hours)}
                       </span>
                     </TableCell>
                     <TableCell>
-                      <LoadBar pct={t.loadPct ?? 0} />
+                      <LoadBar pct={Math.round(t.load_pct ?? 0)} />
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{t.reasonLabel}</Badge>
+                      <Badge variant="outline">
+                        {reasonLabel(t.delay_reason)}
+                      </Badge>
                     </TableCell>
                     <TableCell className="pr-5 text-sm text-muted-foreground">
-                      {t.ownerLabel}
+                      {ownerLabel(t.owner_role, t.hub_name)}
                     </TableCell>
                   </TableRow>
                 )
