@@ -25,16 +25,16 @@ def format_plan(todo: Plan, cap: int) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Notify owners; in twilio mode only a dry run unless --yes is given."""
+    """Notify owners; in twilio and telegram mode only a dry run unless --yes is given."""
     parser = argparse.ArgumentParser(description="Send alert notifications.")
-    parser.add_argument("--yes", action="store_true", help="really send (twilio mode)")
+    parser.add_argument("--yes", action="store_true", help="really send (twilio or telegram)")
     parser.add_argument(
         "--retry-failed", action="store_true", help="also re-send alerts whose last message failed"
     )
     args = parser.parse_args(argv)
     create_db_and_tables()
     with Session(engine) as session:
-        if settings.whatsapp_mode == "twilio":
+        if settings.whatsapp_mode != "mock":
             print(format_plan(plan(session, args.retry_failed), settings.max_messages_per_run))
             if not args.yes:
                 print("\nDry run: nothing was sent. Add --yes to send.")

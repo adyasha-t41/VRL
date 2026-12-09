@@ -56,9 +56,11 @@ class Plan:
 
 
 def _phone_for(session: Session, alert: Alert, level: int) -> str:
-    """Phone of the level's owner, through the demo-phone switch; empty if unknown."""
+    """Phone (or 'tg:<chat id>' in telegram mode) of the level's owner; empty if unknown."""
+    hub = session.get(Hub, alert.hub_id) if level == 0 and alert.hub_id else None
+    if settings.whatsapp_mode == "telegram":
+        return settings.telegram_recipient(level, hub.name if hub else None)
     if level == 0:
-        hub = session.get(Hub, alert.hub_id) if alert.hub_id else None
         raw = hub.manager_phone if hub else None
     else:
         raw = settings.fleet_manager_phone if level == 1 else settings.director_phone

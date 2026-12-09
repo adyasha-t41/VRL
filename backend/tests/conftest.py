@@ -3,6 +3,7 @@ import shutil
 import tempfile
 
 import pytest
+from pydantic import SecretStr
 
 # Point the app at a temp database BEFORE app.config is imported.
 # Environment variables beat .env, so tests never touch vrl.db.
@@ -14,6 +15,12 @@ os.environ.update(
     DEMO_PHONE="",
     FLEET_MANAGER_PHONE="+911111111111",
     DIRECTOR_PHONE="+912222222222",
+    TELEGRAM_BOT_TOKEN="",
+    TELEGRAM_DEMO_CHAT_ID="",
+    TELEGRAM_FLEET_MANAGER_CHAT_ID="",
+    TELEGRAM_DIRECTOR_CHAT_ID="",
+    TELEGRAM_HUB_CHAT_IDS="{}",
+    TELEGRAM_AUTO_NOTIFY="false",
 )
 
 from fastapi.testclient import TestClient
@@ -23,9 +30,10 @@ from app import clock
 from app.config import settings
 from app.database import create_db_and_tables, engine
 from app.main import app
-from app.services import scheduler, sender
+from app.services import scheduler, sender, telegram_api
 from app.sim import poll as poll_cli
 from app.sim.seed import seed_database
+from tests.telegram_helpers import CHAT, SECRET, FakeTelegram
 from tests.twilio_helpers import FakeTwilioClient
 
 if _TMP not in settings.database_url:
@@ -51,6 +59,16 @@ def no_real_twilio(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_telegram(monkeypatch):
+    """No test can reach the real Telegram API; a test that needs a fake installs its own."""
+
+    def blocked(method, params=None):
+        raise AssertionError(f"a test tried a real Telegram call: {method}")
+
+    monkeypatch.setattr(telegram_api, "call", blocked)
+
+
+@pytest.fixture(autouse=True)
 def clean_scheduler():
     """No background job or simulation state survives a test."""
     yield
@@ -71,6 +89,22 @@ def twilio_mode(monkeypatch):
         "twilio_validate_signature": True,
     }.items():
         monkeypatch.setattr(settings, name, value)
+
+
+@pytest.fixture
+def telegram_mode(monkeypatch):
+    """Telegram mode with a fake Bot API and one demo chat for every role; returns the fake."""
+    for name, value in {
+        "whatsapp_mode": "telegram",
+        "telegram_bot_token": SecretStr(SECRET),
+        "telegram_demo_chat_id": CHAT,
+        "telegram_auto_notify": False,
+        "telegram_poll_seconds": 3600,  # so an app started by a test never polls on its own
+    }.items():
+        monkeypatch.setattr(settings, name, value)
+    fake = FakeTelegram()
+    monkeypatch.setattr(telegram_api, "call", fake)
+    return fake
 
 
 @pytest.fixture
