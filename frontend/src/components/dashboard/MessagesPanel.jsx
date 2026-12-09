@@ -141,7 +141,7 @@ export function MessagesPanel({ messages, whatsappMode, onSend }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <MessageSquare className="size-4 text-muted-foreground" />
-          WhatsApp messages
+          Messages
           <Badge variant="muted" className="ml-1">
             {messages.length}
           </Badge>
