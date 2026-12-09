@@ -28,7 +28,7 @@ function Kpi({ icon: Icon, label, value, unit, sub, tone = 'default', title }) {
             <span className="text-3xl font-semibold tabular-nums tracking-tight">
               {value}
             </span>
-            {unit ? (
+            {unit && value !== '—' ? (
               <span className="text-sm font-medium text-muted-foreground">
                 {unit}
               </span>
@@ -43,33 +43,45 @@ function Kpi({ icon: Icon, label, value, unit, sub, tone = 'default', title }) {
   )
 }
 
+/** The four headline numbers, straight from GET /kpis (null until it loads). */
 export function KpiCards({ kpis }) {
+  const k = kpis ?? {}
+  const avgHours =
+    k.avg_minutes_at_hub == null ? null : k.avg_minutes_at_hub / 60
+  const onTime = k.on_time_departure_pct
+
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Kpi
         icon={ParkingSquare}
         label="Idle trucks now"
-        value={kpis.idleNow}
-        tone={kpis.idleNow > 3 ? 'warn' : 'default'}
-        sub={`${kpis.atHubCount} trucks currently at hubs`}
+        value={k.idle_trucks ?? '—'}
+        tone={k.idle_trucks > 3 ? 'warn' : 'default'}
+        sub={`${k.at_hub ?? '—'} trucks currently at hubs`}
         title="Trucks parked at a hub longer than planned"
       />
       <Kpi
         icon={Clock3}
         label="Avg hours at hub"
-        value={kpis.avgHours.toFixed(1)}
+        value={avgHours == null ? '—' : avgHours.toFixed(1)}
         unit="h"
-        tone={kpis.avgHours > 4 ? 'warn' : 'default'}
-        sub="Across all parked trucks"
-        title="Average time parked trucks have been sitting at hubs"
+        tone={avgHours > 4 ? 'warn' : 'default'}
+        sub="Across all trucks at hubs"
+        title="Average time trucks have been sitting at hubs"
       />
       <Kpi
         icon={TrendingUp}
         label="On-time departures"
-        value={kpis.onTimePct}
+        value={onTime ?? '—'}
         unit="%"
         tone={
-          kpis.onTimePct >= 80 ? 'ok' : kpis.onTimePct >= 60 ? 'warn' : 'danger'
+          onTime == null
+            ? 'default'
+            : onTime >= 80
+              ? 'ok'
+              : onTime >= 60
+                ? 'warn'
+                : 'danger'
         }
         sub="Trucks that left on schedule"
         title="Share of departed trucks that left on time"
@@ -77,11 +89,11 @@ export function KpiCards({ kpis }) {
       <Kpi
         icon={BellRing}
         label="Open alerts"
-        value={kpis.openAlerts}
-        tone={kpis.openAlerts > 0 ? 'danger' : 'ok'}
+        value={k.open_alerts ?? '—'}
+        tone={k.open_alerts > 0 ? 'danger' : 'ok'}
         sub={
-          kpis.acknowledged
-            ? `${kpis.acknowledged} acknowledged, being worked`
+          k.acknowledged_alerts
+            ? `${k.acknowledged_alerts} acknowledged, being worked`
             : 'Nothing acknowledged yet'
         }
         title="Alerts not yet resolved"

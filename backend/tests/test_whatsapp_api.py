@@ -79,3 +79,9 @@ def test_ack_endpoint_and_the_bot_share_one_code_path(client):
     assert "Docks full" in bot["reply"]
     assert get_alert(alert_id).acknowledged_at is not None
     assert client.get("/kpis").json()["acknowledged_alerts"] == 1
+
+
+def test_config_reports_only_the_whatsapp_mode(client, monkeypatch):
+    assert client.get("/config").json() == {"whatsapp_mode": "mock"}
+    monkeypatch.setattr(settings, "whatsapp_mode", "twilio")
+    assert client.get("/config").json() == {"whatsapp_mode": "twilio"}

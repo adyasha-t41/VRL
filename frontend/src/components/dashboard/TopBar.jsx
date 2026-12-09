@@ -1,27 +1,40 @@
-import { Clock, Moon, Radio, Sun, Truck } from 'lucide-react'
+import { Clock, Moon, Radio, RotateCcw, Sun, Truck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { Select } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { HUBS } from '@/data/fleet'
 
+// Values are the simulation factor sent to POST /sim/start ('paused' stops it).
 const SPEED_OPTIONS = [
   { label: 'Pause', value: 'paused' },
-  { label: '1×', value: '1x' },
-  { label: '4×', value: '4x' },
+  { label: '60×', value: 60 },
+  { label: '300×', value: 300 },
 ]
 
+/** Live badge: backend unreachable, simulation running, or paused. */
+function connection(offline, running) {
+  if (offline)
+    return { variant: 'danger', label: 'Offline', tip: 'Backend unreachable' }
+  if (running)
+    return { variant: 'ok', label: 'Live', tip: 'Simulation running' }
+  return { variant: 'muted', label: 'Paused', tip: 'Simulation paused' }
+}
+
 export function TopBar({
+  hubs,
   hubFilter,
   onHubChange,
-  speed,
+  sim,
+  offline,
+  clock,
   onSpeedChange,
-  now,
+  onReset,
   dark,
   onToggleDark,
 }) {
-  const live = speed !== 'paused'
+  const running = !!sim?.running
+  const status = connection(offline, running)
   return (
     <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
       <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 sm:px-6">
@@ -50,10 +63,9 @@ export function TopBar({
             aria-label="Filter by hub"
           >
             <option value="all">All hubs</option>
-            {HUBS.map((h) => (
-              <option key={h.id} value={h.id}>
+            {hubs.map((h) => (
+              <option key={h.id} value={String(h.id)}>
                 {h.name}
-                {h.hq ? ' (HQ)' : ''}
               </option>
             ))}
           </Select>
@@ -62,36 +74,57 @@ export function TopBar({
         {/* Right cluster */}
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
           <Badge
-            variant={live ? 'ok' : 'muted'}
+            variant={status.variant}
             className="gap-1.5"
-            title={live ? 'Receiving live updates' : 'Simulation paused'}
+            title={status.tip}
           >
-            <Radio className={live ? 'size-3 animate-pulse-dot' : 'size-3'} />
-            {live ? 'Live' : 'Paused'}
+            <Radio
+              className={
+                status.label === 'Live' ? 'size-3 animate-pulse-dot' : 'size-3'
+              }
+            />
+            {status.label}
           </Badge>
 
-          <div className="flex items-center gap-2 tabular-nums">
+          <div
+            className="flex items-center gap-2 tabular-nums"
+            title="Simulated time from the backend"
+          >
             <Clock className="size-4 text-muted-foreground" />
             <span className="text-sm font-medium">
-              {now.toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-              })}
+              {clock
+                ? clock.toLocaleString([], {
+                    day: '2-digit',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })
+                : '—'}
             </span>
           </div>
 
-          <label className="flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-2 text-sm">
             <span className="hidden text-muted-foreground sm:inline">
               Demo speed
             </span>
             <Segmented
               size="sm"
               options={SPEED_OPTIONS}
-              value={speed}
+              value={running ? sim.factor : 'paused'}
               onChange={onSpeedChange}
             />
-          </label>
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onReset}
+            title="Stop the simulation and reload the demo data"
+          >
+            <RotateCcw className="size-3.5" />
+            Reset demo
+          </Button>
 
           <Button
             variant="outline"

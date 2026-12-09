@@ -1,13 +1,5 @@
 // Shared, plain-language status mappings so every panel speaks the same way.
 
-export const TRUCK_STATUS = {
-  moving: { label: 'On the move', variant: 'ok' },
-  idle: { label: 'Idle at hub', variant: 'warn' },
-  alert: { label: 'Needs attention', variant: 'danger' },
-  dock: { label: 'At dock', variant: 'info' },
-  maintenance: { label: 'In maintenance', variant: 'muted' },
-}
-
 export const ALERT_STATUS = {
   open: { label: 'Open', variant: 'danger' },
   acknowledged: { label: 'Acknowledged', variant: 'warn' },

@@ -7,17 +7,13 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { ALERT_TYPES, HUB_BY_ID, owners } from '@/data/fleet'
+import { ALERT_TYPES, ownerLabel } from '@/data/labels'
 import { ALERT_STATUS, fmtMins } from './status'
-
-function ownerName(a) {
-  return a.ownerLevel === 'fleet' ? owners.fleet : owners.hub(a.hub)
-}
 
 // What has been decided — these actions are taken by staff on the WhatsApp
 // bot (ack / resolve replies). The dashboard only reflects them.
 function decisionLine(a) {
-  const who = ownerName(a)
+  const who = ownerLabel(a.owner_role, a.hub_name)
   if (a.status === 'resolved') return `Resolved by ${who}`
   if (a.status === 'acknowledged') return `Taken by ${who}`
   return `Waiting for ${who} to respond`
@@ -28,7 +24,10 @@ export function AlertFeed({ alerts }) {
   const order = { open: 0, acknowledged: 1, resolved: 2 }
   const sorted = alerts
     .slice()
-    .sort((a, b) => order[a.status] - order[b.status] || b.ageMin - a.ageMin)
+    .sort(
+      (a, b) =>
+        order[a.status] - order[b.status] || b.age_minutes - a.age_minutes,
+    )
   const openCount = alerts.filter((a) => a.status === 'open').length
 
   return (
@@ -49,7 +48,7 @@ export function AlertFeed({ alerts }) {
       </CardHeader>
       <CardContent className="flex-1 space-y-2.5 overflow-y-auto scroll-thin px-4 pb-4 sm:px-5 sm:pb-5">
         {sorted.map((a) => {
-          const type = ALERT_TYPES[a.type]
+          const type = ALERT_TYPES[a.type] ?? { label: a.type, hint: '' }
           const resolved = a.status === 'resolved'
           return (
             <div
@@ -62,7 +61,7 @@ export function AlertFeed({ alerts }) {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{type.label}</span>
-                    {a.escalated ? (
+                    {a.is_escalated ? (
                       <Badge variant="danger" className="gap-1">
                         <ArrowUpRight className="size-3" /> Escalated
                       </Badge>
@@ -70,9 +69,10 @@ export function AlertFeed({ alerts }) {
                   </div>
                   <div className="mt-0.5 text-sm text-muted-foreground">
                     <span className="font-medium tabular-nums text-foreground">
-                      {a.plate}
+                      {a.truck_no}
                     </span>{' '}
-                    · {HUB_BY_ID[a.hub]?.name} · {type.hint}
+                    · {a.hub_name ?? 'On route'}
+                    {type.hint ? ` · ${type.hint}` : ''}
                   </div>
                 </div>
                 <Badge variant={ALERT_STATUS[a.status].variant}>
@@ -85,7 +85,7 @@ export function AlertFeed({ alerts }) {
                   <MessageSquare className="size-3.5 shrink-0" />
                   <span className="text-foreground">{decisionLine(a)}</span>
                 </span>
-                <span className="shrink-0">{fmtMins(a.ageMin)} old</span>
+                <span className="shrink-0">{fmtMins(a.age_minutes)} old</span>
               </div>
             </div>
           )

@@ -5,8 +5,8 @@ import { IdleTrucksTable } from '@/components/dashboard/IdleTrucksTable'
 import { AlertFeed } from '@/components/dashboard/AlertFeed'
 import { InboundPanel } from '@/components/dashboard/InboundPanel'
 import { IdleReasonsChart } from '@/components/dashboard/IdleReasonsChart'
+import { MessagesPanel } from '@/components/dashboard/MessagesPanel'
 import {
-  computeKpis,
   idleReasonCounts,
   idleTrucks,
   inboundTrucks,
@@ -22,53 +22,56 @@ function useDarkMode() {
 }
 
 export default function App() {
-  const { trucks, alerts, speed, setSpeed, now } = useDashboard()
   const [hubFilter, setHubFilter] = useState('all')
   const [dark, toggleDark] = useDarkMode()
+  const {
+    hubs,
+    trucks,
+    alerts,
+    kpis,
+    sim,
+    messages,
+    whatsappMode,
+    clock,
+    error,
+    setSpeed,
+    resetDemo,
+    sendReply,
+  } = useDashboard(hubFilter)
 
-  // Trucks relevant to the selected hub (parked there, or routed to/from it).
-  const hubTrucks = useMemo(() => {
-    if (hubFilter === 'all') return trucks
-    return trucks.filter(
-      (t) => t.hub === hubFilter || t.from === hubFilter || t.to === hubFilter,
-    )
-  }, [trucks, hubFilter])
-
-  const hubAlerts = useMemo(() => {
-    if (hubFilter === 'all') return alerts
-    return alerts.filter((a) => a.hub === hubFilter)
-  }, [alerts, hubFilter])
-
-  const kpis = useMemo(
-    () => computeKpis(hubTrucks, hubAlerts),
-    [hubTrucks, hubAlerts],
-  )
-  const idleRows = useMemo(
-    () => idleTrucks(hubFilter === 'all' ? trucks : hubTrucks),
-    [trucks, hubTrucks, hubFilter],
-  )
+  const hubName = hubs.find((h) => String(h.id) === hubFilter)?.name ?? null
+  const idleRows = useMemo(() => idleTrucks(trucks), [trucks])
   const inbound = useMemo(
-    () => inboundTrucks(trucks, hubFilter),
-    [trucks, hubFilter],
+    () => inboundTrucks(trucks, hubName),
+    [trucks, hubName],
   )
-  const reasons = useMemo(
-    () => idleReasonCounts(hubFilter === 'all' ? trucks : hubTrucks),
-    [trucks, hubTrucks, hubFilter],
-  )
+  const reasons = useMemo(() => idleReasonCounts(kpis), [kpis])
 
   return (
     <div className="min-h-screen bg-background">
       <TopBar
+        hubs={hubs}
         hubFilter={hubFilter}
         onHubChange={setHubFilter}
-        speed={speed}
+        sim={sim}
+        offline={!!error}
+        clock={clock}
         onSpeedChange={setSpeed}
-        now={now}
+        onReset={resetDemo}
         dark={dark}
         onToggleDark={toggleDark}
       />
 
       <main className="mx-auto max-w-[1500px] space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger"
+          >
+            {error}. Showing the last data received; retrying every few seconds.
+          </div>
+        ) : null}
+
         {/* KPI row */}
         <KpiCards kpis={kpis} />
 
@@ -78,18 +81,26 @@ export default function App() {
             <IdleTrucksTable rows={idleRows} />
           </div>
           <div className="h-[520px] lg:col-span-1">
-            <AlertFeed alerts={hubAlerts} />
+            <AlertFeed alerts={alerts} />
           </div>
         </div>
 
         {/* Inbound + why trucks are delayed */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <InboundPanel inbound={inbound} hubFilter={hubFilter} />
+          <InboundPanel inbound={inbound} hubName={hubName} />
           <IdleReasonsChart data={reasons} />
         </div>
 
+        {/* WhatsApp log (+ mock reply box in mock mode) */}
+        <MessagesPanel
+          messages={messages}
+          whatsappMode={whatsappMode}
+          onSend={sendReply}
+        />
+
         <footer className="pb-4 pt-2 text-center text-xs text-muted-foreground">
-          VRL Control Tower · demo data · updates live while running
+          VRL Control Tower · data from the backend · refreshes every few
+          seconds
         </footer>
       </main>
     </div>
